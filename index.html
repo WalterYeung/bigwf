@@ -20,13 +20,13 @@
 :root {
   --bg: #f4f6f7; --ink: #12171c; --muted: #55606a; --hair: #d5dbdf; --chip: #e6eaed;
   --long: #a5dcb6; --short: #f2b0aa; --mixed: #dfe4e7; --band-ink: #12171c; --band-grid: rgba(18,23,28,.13); --line: #12171c; --halo: rgba(255,255,255,.75);
-  --up: #0b6b36; --down: #b3261e; --live: #16803f;
+  --up: #0b6b36; --down: #b3261e; --live: #16803f; --long-vote: #2f9a58; --short-vote: #d2483e;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #101418; --ink: #eef2f4; --muted: #9aa6af; --hair: #2a323a; --chip: #20272e;
     --long: #14583a; --short: #7a2522; --mixed: #2a323a; --band-ink: #f3f6f7; --band-grid: rgba(255,255,255,.14); --line: #ffffff; --halo: rgba(0,0,0,.5);
-    --up: #62cf8d; --down: #ff8f86; --live: #4cc97c; color-scheme: dark;
+    --up: #62cf8d; --down: #ff8f86; --live: #4cc97c; --long-vote: #3fb46c; --short-vote: #e2645a; color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
@@ -50,10 +50,27 @@ h1 { margin: 0; font-size: 1.4rem; line-height: 1.25; font-weight: 650; letter-s
 .feed i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .feed.on i { background: var(--live); }
 #chart { position: relative; height: clamp(290px, 47vh, 480px); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+#chart.lean { height: calc(clamp(290px, 47vh, 480px) + 118px); }
+#next { margin: 0 0 20px; }
+#next h2 { margin: 0 0 2px; font-size: 1.05rem; font-weight: 650; }
+#next .big { margin: 0; font-size: 1.9rem; line-height: 1.15; font-weight: 680; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+#next .big small { font-size: 1rem; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+#next p { margin: 6px 0 0; max-width: 52ch; }
+#next .soft { color: var(--muted); font-size: .9rem; }
+.votes { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 2px; margin: 12px 0 4px; }
+.votes i { height: 26px; border-radius: 3px; background: var(--hair); }
+.votes i.l { background: var(--long-vote); } .votes i.s { background: var(--short-vote); }
+.votes i.t { margin-left: 4px; background: transparent; border: 2px dashed var(--muted); }
+.votes i.t.l { border-color: var(--long-vote); } .votes i.t.s { border-color: var(--short-vote); }
+.vaxis { display: flex; justify-content: space-between; color: var(--muted); font-size: .8rem; }
+.key { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; }
+.key i { width: 10px; height: 10px; border-radius: 2px; } .key .l { background: var(--long-vote); } .key .s { background: var(--short-vote); }
 #chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
 svg text { font: 500 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--muted); font-variant-numeric: tabular-nums; }
 svg .name { font-weight: 700; font-size: 13px; fill: var(--band-ink); }
 svg .from { fill: var(--band-ink); }
+svg .panel { font-weight: 600; fill: var(--ink); }
+svg .zone { font-size: 10.5px; font-weight: 600; fill: var(--band-ink); stroke: var(--halo); stroke-width: 3px; paint-order: stroke; }
 .pulse { fill: var(--line); opacity: .35; transform-box: fill-box; transform-origin: center; animation: pulse 2s ease-out infinite; }
 @keyframes pulse { from { transform: scale(.6); opacity: .45; } to { transform: scale(2.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; opacity: 0; } }
@@ -106,6 +123,16 @@ footer .late { color: var(--down); font-weight: 600; }
     <button type="button" data-r="month" aria-pressed="false">1 month</button>
     <button type="button" data-r="all" aria-pressed="true">Since June</button>
   </div>
+  <section id="next" hidden>
+    <h2 id="n-head">How close to a switch</h2>
+    <p class="big" id="n-big"></p>
+    <p class="soft" id="n-rule"></p>
+    <div class="votes" id="votes" role="img"></div>
+    <div class="vaxis"><span>30 days ago</span><span>today · next</span></div>
+    <p class="soft"><span class="key"><i class="l"></i>long vote</span><span class="key"><i class="s"></i>short vote</span></p>
+    <p id="n-earliest"></p>
+    <p id="n-tonight"></p>
+  </section>
   <footer>
     <p id="checked"></p>
     <p>This is an experiment, not advice on what to buy or sell.</p>
@@ -128,7 +155,7 @@ const SIDE = {
   short: { name: "SHORT", say: "Short", why: "It gains when BTC falls." },
   mixed: { name: "MIXED", say: "Mixed", why: "It has no strong view right now." },
 };
-let key = null, bands = null, range = "all", series = {}, price = null, open24 = null, lastTick = 0, flipPrice = null, scrub = null;
+let key = null, bands = null, lean = null, range = "all", series = {}, price = null, open24 = null, lastTick = 0, flipPrice = null, scrub = null;
 
 const usd = v => "$" + Math.round(v).toLocaleString("en-US");
 const pct = v => Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0) + "%";
@@ -175,14 +202,53 @@ async function loadBands() {
   let b = null; if (d) try { b = await unseal(key, d); } catch (e) { keep.set(null); location.reload(); return; }       // the password was changed
   if (b) try {
     b.switches = b.switches.map(s => ({ t: Date.parse(s.t), side: SIDE[s.side] ? s.side : "mixed" })).sort((x, y) => x.t - y.t);
-    const was = bands && bands.switches.length; bands = b;
+    const was = bands && bands.switches.length; bands = b; lean = parseLean(b.lean);
     if (was !== b.switches.length) flipPrice = null;
     if (!flipPrice) {
       const t = b.switches[b.switches.length - 1].t;
       try { flipPrice = +(await json(`${BN}klines?symbol=BTCUSDT&interval=1h&startTime=${t - t % H}&limit=1`))[0][1]; } catch (e) { flipPrice = null; }
     }
   } catch (e) { /* keep what we have */ }
-  words(); draw();
+  card(); words(); draw();
+}
+
+/* ---- how close to a switch: one vote a day (long or short); bigwf switches when enough of the last 30 agree.
+   lean.votes = one character per day from lean.start (+ long, - short, 0 none); the day's vote is cast at 00:00 UTC and counted at about 01:00 UTC. */
+function parseLean(L) {
+  if (!L || typeof L.votes !== "string" || !L.start) return null;
+  const v = [...L.votes].map(c => c === "+" ? 1 : c === "-" ? -1 : 0), n = L.n || 30, th = L.th || .66, start = Date.parse(L.start + "T00:00:00Z");
+  if (!(start > 0) || v.length < n) return null;
+  const sums = [], longs = [];
+  v.forEach((_, k) => { const w = k + 1 < n ? null : v.slice(k + 1 - n, k + 1); sums.push(w && w.reduce((a, b) => a + b, 0)); longs.push(w && w.filter(q => q > 0).length); });
+  const nx = L.next && (L.next.side === 1 || L.next.side === -1) ? { at: Date.parse(L.next.at), side: L.next.side, final: !!L.next.final } : null;
+  return { v, n, th, start, sums, longs, S: Math.ceil(th * n - 1e-9), next: nx };
+}
+const leanAt = t => { if (!lean) return null; const k = Math.floor((t - lean.start - H) / D); return k >= lean.n - 1 && k < lean.v.length ? k : k >= lean.v.length ? lean.v.length - 1 : null; };
+const hm = t => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+function card() {
+  const box = $("next");
+  if (!lean || !bands) { box.hidden = true; $("chart").classList.remove("lean"); return; }
+  const { v, n, S } = lean, last = v.length - 1, win = v.slice(-n), cnt = d => win.filter(q => q === d).length, Z = cnt(0);
+  const cur = bands.switches[bands.switches.length - 1].side, dirs = cur === "short" ? [1] : cur === "long" ? [-1] : [1, -1];
+  const soon = d => { const a = v.slice(); for (let j = 1; j <= n + 1; j++) { a.push(d); if (d * a.slice(-n).reduce((p, q) => p + q, 0) >= S) return j; } return n + 1; };
+  const { d, j } = dirs.map(d => ({ d, j: soon(d) })).sort((a, b) => a.j - b.j)[0], word = d > 0 ? "long" : "short";
+  const need = Math.ceil((S + n - Z) / 2), have = cnt(d);
+  $("n-head").textContent = `How close to a switch to ${word}`;
+  $("n-big").replaceChildren(String(have), Object.assign(document.createElement("small"), { textContent: ` of the ${need} ${word} votes needed` }));
+  $("n-rule").textContent = `bigwf counts the last ${n} daily votes and switches to ${word} when ${need} of them are ${word}.` + (Z ? ` ${Z} of these days had no vote.` : "");
+  const nx = lean.next, cells = win.map(q => `<i class="${q > 0 ? "l" : q < 0 ? "s" : ""}"></i>`).join("") + `<i class="t ${nx ? (nx.side > 0 ? "l" : "s") : ""}"></i>`;
+  $("votes").innerHTML = cells;
+  $("votes").setAttribute("aria-label", `The last ${n} votes, oldest first: ${cnt(1)} long and ${cnt(-1)} short` + (nx ? `; the next vote is leaning ${nx.side > 0 ? "long" : "short"}.` : "."));
+  const e = $("n-earliest"); e.replaceChildren();
+  if (have >= need) e.textContent = `There are enough ${word} votes: it switches at the next daily check.`;
+  else e.append("Earliest possible switch: ", Object.assign(document.createElement("b"), { textContent: utcDay(lean.start + (last + j) * D + H) }), `, and only if every vote from the next one on is ${word}.`);
+  const tn = $("n-tonight"), due = lean.start + (last + 1) * D;
+  if (!nx) { tn.textContent = `A vote is cast every day at ${hm(due)} your time.`; return show(); }
+  const nw = nx.side > 0 ? "long" : "short", after = have + (nx.side === d) - (win[0] === d);
+  tn.textContent = (nx.final ? `The next vote is ${nw}; it counts at about ${hm(due + H)}.` : `The next vote is leaning ${nw} so far (as of ${hm(nx.at)}); it is cast at ${hm(due)} your time.`) +
+    (after !== have ? ` That would make it ${after} of ${need}.` : ` It replaces a ${win[0] > 0 ? "long" : win[0] < 0 ? "short" : "missing"} vote, so the count stays at ${have}.`);
+  show();
+  function show() { box.hidden = false; $("chart").classList.add("lean"); }
 }
 
 /* ---- the live price: a stream, and a plain request whenever the stream is quiet */
@@ -239,7 +305,8 @@ function geometry() {
 }
 function draw() {
   const g = geometry(); if (g.w < 50) return;
-  const x1 = g.w - g.right, y1 = g.h - g.bottom, x = t => g.left + (t - g.t0) / (g.now - g.t0) * (x1 - g.left);
+  const LH = lean ? 86 : 0, GAP = lean ? 30 : 0;                                // the lower panel: long votes in the last 30 days
+  const x1 = g.w - g.right, y1 = g.h - g.bottom - LH - GAP, ly1 = y1 + GAP + LH, x = t => g.left + (t - g.t0) / (g.now - g.t0) * (x1 - g.left);
   let out = "";
   const sw = bands ? bands.switches : [], segs = [{ t: START, side: "mixed" }, ...sw];
   segs.forEach((s, i) => {
@@ -257,12 +324,33 @@ function draw() {
     const path = g.pts.map((p, i) => (i ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(p[1]).toFixed(1)).join("");
     out += `<path d="${path}" fill="none" stroke="var(--halo)" stroke-width="5" stroke-linejoin="round"/><path d="${path}" fill="none" stroke="var(--line)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
     const e = g.pts[g.pts.length - 1]; out += `<circle class="pulse" cx="${x(e[0])}" cy="${y(e[1])}" r="5"/><circle cx="${x(e[0])}" cy="${y(e[1])}" r="4.5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`;
+    if (lean) {
+      const n = lean.n, ly0 = y1 + GAP, yl = c => ly1 - c / n * LH, up = (lean.S + n) / 2, dn = (n - lean.S) / 2, at = k => lean.start + k * D + H;
+      out += `<text class="panel" x="0" y="${ly0 - 10}">Long votes in the last ${n} days</text>`;
+      out += `<rect x="0" y="${yl(n)}" width="${x1}" height="${yl(up) - yl(n)}" fill="var(--long)"/><rect x="0" y="${yl(dn)}" width="${x1}" height="${yl(0) - yl(dn)}" fill="var(--short)"/>`;
+      out += `<line x1="0" x2="${x1}" y1="${yl(n / 2)}" y2="${yl(n / 2)}" stroke="var(--band-grid)"/><text x="${x1 + 8}" y="${yl(n / 2) + 4}">${n / 2}</text>`;
+      for (const [c, s] of [[up, "long"], [dn, "short"]])
+        out += `<line x1="0" x2="${x1}" y1="${yl(c)}" y2="${yl(c)}" stroke="var(--muted)" stroke-dasharray="4 3"/><text x="${x1 + 8}" y="${yl(c) + 4}">${c}</text>` +
+               `<text class="zone" x="6" y="${(s === "long" ? (yl(n) + yl(up)) / 2 : (yl(dn) + yl(0)) / 2) + 4}">switches to ${s}</text>`;
+      let lp = "";
+      for (let k = n - 1; k < lean.v.length; k++) {
+        const a = at(k), b = k + 1 < lean.v.length ? at(k + 1) : g.now; if (b <= g.t0 || a >= g.now) continue;
+        const yy = yl((n + lean.sums[k]) / 2).toFixed(1);
+        lp += (lp ? `V${yy}` : `M${x(Math.max(a, g.t0)).toFixed(1)} ${yy}`) + `H${x(Math.min(b, g.now)).toFixed(1)}`;
+      }
+      if (lp) {
+        const ye = yl((n + lean.sums[lean.v.length - 1]) / 2);
+        out += `<path d="${lp}" fill="none" stroke="var(--halo)" stroke-width="5" stroke-linejoin="round"/><path d="${lp}" fill="none" stroke="var(--line)" stroke-width="2" stroke-linejoin="round"/>` +
+               `<circle cx="${x(g.now)}" cy="${ye}" r="4.5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`;
+      }
+    }
     if (scrub !== null) {
       const t = g.t0 + (Math.min(Math.max(scrub, 0), x1) - g.left) / (x1 - g.left) * (g.now - g.t0);
-      const p = g.pts.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a), px = x(p[0]), side = segs.filter(s => s.t <= p[0]).pop();
-      out += `<line x1="${px}" x2="${px}" y1="0" y2="${y1}" stroke="var(--line)" stroke-width="1"/><circle cx="${px}" cy="${y(p[1])}" r="5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`;
+      const p = g.pts.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a), px = x(p[0]), side = segs.filter(s => s.t <= p[0]).pop(), lk = leanAt(p[0]);
+      out += `<line x1="${px}" x2="${px}" y1="0" y2="${lean ? ly1 : y1}" stroke="var(--line)" stroke-width="1"/><circle cx="${px}" cy="${y(p[1])}" r="5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`;
       const tip = $("tip"); tip.hidden = false; tip.replaceChildren(Object.assign(document.createElement("b"), { textContent: usd(p[1]) }),
-        new Date(p[0]).toLocaleString("en-GB", range === "all" ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + (bands && side ? " · " + SIDE[side.side].say.toLowerCase() : ""));
+        new Date(p[0]).toLocaleString("en-GB", range === "all" ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + (bands && side ? " · " + SIDE[side.side].say.toLowerCase() : "") +
+        (lk !== null ? ` · ${lean.longs[lk]}/${lean.n} long votes` : ""));
       tip.style.left = Math.min(Math.max(px - tip.offsetWidth / 2, 0), g.w - tip.offsetWidth) + "px";
     } else $("tip").hidden = true;
   } else out += `<text x="${x1 / 2}" y="${y1 / 2}" text-anchor="middle">Loading the price…</text>`;
@@ -272,7 +360,8 @@ function draw() {
   else { const t = new Date(g.t0); t.setMinutes(0, 0, 0); for (let k = 1; k <= 25; k++) { const q = new Date(+t + k * H); if (q.getHours() % 6 === 0) lab(+q, q.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })); } }
   let svg = $("chart").querySelector("svg");
   if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("role", "img"); $("chart").prepend(svg); }
-  svg.setAttribute("viewBox", `0 0 ${g.w} ${g.h}`); svg.setAttribute("aria-label", "BTC price over green bands when bigwf was long and red bands when it was short. " + $("state").textContent + ".");
+  svg.setAttribute("viewBox", `0 0 ${g.w} ${g.h}`); svg.setAttribute("aria-label", "BTC price over green bands when bigwf was long and red bands when it was short. " + $("state").textContent + "." +
+    (lean ? ` Below: how many of the last ${lean.n} daily votes were long; it switches to long at ${(lean.S + lean.n) / 2} and to short at ${(lean.n - lean.S) / 2}.` : ""));
   svg.innerHTML = out;
 }
 
