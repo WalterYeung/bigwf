@@ -74,11 +74,16 @@ svg .zone { font-size: 10.5px; font-weight: 600; fill: var(--band-ink); stroke: 
 .pulse { fill: var(--line); opacity: .35; transform-box: fill-box; transform-origin: center; animation: pulse 2s ease-out infinite; }
 @keyframes pulse { from { transform: scale(.6); opacity: .45; } to { transform: scale(2.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; opacity: 0; } }
-#tip {
+#tip, #tip2 {
   position: absolute; top: 6px; left: 0; padding: 6px 10px; border-radius: 8px; background: var(--ink); color: var(--bg);
   font-size: .875rem; line-height: 1.3; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums;
 }
-#tip b { display: block; font-size: 1rem; }
+#tip b, #tip2 b { display: block; font-size: 1rem; }
+#daily { margin: 0 0 20px; }
+#daily h2 { margin: 0 0 2px; font-size: 1.05rem; font-weight: 650; }
+#daily p { margin: 0 0 10px; max-width: 58ch; color: var(--muted); font-size: .9rem; }
+#chart2 { position: relative; height: clamp(220px, 34vh, 380px); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+#chart2 svg { display: block; width: 100%; height: 100%; overflow: visible; }
 [hidden] { display: none !important; }
 #lock { max-width: 360px; margin: 0 auto; padding: calc(22vh + env(safe-area-inset-top, 0px)) 20px 24px; }
 #lock label { display: block; margin: 0 0 8px; font-size: 1.4rem; font-weight: 650; letter-spacing: -.01em; }
@@ -123,6 +128,11 @@ footer .late { color: var(--down); font-weight: 600; }
     <button type="button" data-r="month" aria-pressed="false">1 month</button>
     <button type="button" data-r="all" aria-pressed="true">Since June</button>
   </div>
+  <section id="daily" hidden>
+    <h2>Each day's vote, unlatched</h2>
+    <p>Every day gets its own colour from that day's vote: green when it was long, red when it was short. The chart above only switches when enough of the last 30 votes agree.</p>
+    <div id="chart2"><div id="tip2" hidden></div></div>
+  </section>
   <section id="next" hidden>
     <h2 id="n-head">How close to a switch</h2>
     <p class="big" id="n-big"></p>
@@ -297,8 +307,8 @@ function words() {
 
 /* ---- the chart */
 function niceStep(span, n) { const p = 10 ** Math.floor(Math.log10(span / n)), m = span / n / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
-function geometry() {
-  const box = $("chart").getBoundingClientRect(), now = Date.now(), t0 = range === "all" ? START : now - RANGES[range].span();
+function geometry(el) {
+  const box = (el || $("chart")).getBoundingClientRect(), now = Date.now(), t0 = range === "all" ? START : now - RANGES[range].span();
   const pts = ((series[range] || {}).pts || []).filter(p => p[0] >= t0 && p[0] < now - 1000);
   if (price) pts.push([now, price]);
   return { w: box.width, h: box.height, now, t0, pts, left: 0, right: 46, top: 0, bottom: 24 };
@@ -363,6 +373,57 @@ function draw() {
   svg.setAttribute("viewBox", `0 0 ${g.w} ${g.h}`); svg.setAttribute("aria-label", "BTC price over green bands when bigwf was long and red bands when it was short. " + $("state").textContent + "." +
     (lean ? ` Below: how many of the last ${lean.n} daily votes were long; it switches to long at ${(lean.S + lean.n) / 2} and to short at ${(lean.n - lean.S) / 2}.` : ""));
   svg.innerHTML = out;
+  drawDaily();
+}
+
+/* ---- 12-09: the same daily votes, unlatched -- each day's own vote as its hue (green long, red short), runs of one vote merged; a day's vote counts from 01:00 UTC */
+let scrub2 = null;
+function drawDaily() {
+  const sec = $("daily"), C = $("chart2");
+  if (!lean) { sec.hidden = true; return; }
+  sec.hidden = false;
+  const g = geometry(C); if (g.w < 50) return;
+  const x1 = g.w - g.right, y1 = g.h - g.bottom, x = t => g.left + (t - g.t0) / (g.now - g.t0) * (x1 - g.left), at = k => lean.start + k * D + H, L = lean.v.length;
+  const runs = [];
+  lean.v.forEach((q, k) => {
+    const a = at(k), b = k + 1 < L ? at(k + 1) : g.now; if (b <= g.t0 || a >= g.now) return;
+    const r = runs[runs.length - 1]; if (r && r.q === q && r.b === a) { r.b = b; r.n++; } else runs.push({ q, a, b, n: 1 });
+  });
+  let out = "";
+  for (const r of runs) {
+    const xa = x(Math.max(r.a, g.t0)), xb = x(Math.min(r.b, g.now)), w = Math.max(0, xb - xa - (r.b < g.now ? 1 : 0)), mid = xa + w / 2, s = r.q > 0 ? "long" : r.q < 0 ? "short" : "mixed";
+    out += `<rect x="${xa.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${y1}" fill="var(--${s})"/>`;
+    if (w > 46 && r.q) out += `<text class="name" x="${mid}" y="20" text-anchor="middle">${SIDE[s].name}</text>`;
+    if (w > 58 && r.q) out += `<text class="from" x="${mid}" y="36" text-anchor="middle">${r.n} day${r.n > 1 ? "s" : ""}</text>`;
+  }
+  if (g.pts.length > 1) {
+    const v = g.pts.map(p => p[1]), lo0 = Math.min(...v), hi0 = Math.max(...v), pad = (hi0 - lo0) * .06 || 1, lo = lo0 - pad, hi = hi0 + pad;
+    const yTop = 50, y = p => y1 - (p - lo) / (hi - lo) * (y1 - yTop), step = niceStep(hi - lo, 4);
+    for (let q = Math.ceil(lo / step) * step; q <= hi; q += step)
+      out += `<line x1="0" x2="${x1}" y1="${y(q)}" y2="${y(q)}" stroke="var(--band-grid)"/><text x="${x1 + 8}" y="${y(q) + 4}">${(q / 1000).toFixed(step < 1000 ? (step < 100 ? 2 : 1) : 0)}k</text>`;
+    const path = g.pts.map((p, i) => (i ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(p[1]).toFixed(1)).join("");
+    out += `<path d="${path}" fill="none" stroke="var(--halo)" stroke-width="5" stroke-linejoin="round"/><path d="${path}" fill="none" stroke="var(--line)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const e = g.pts[g.pts.length - 1]; out += `<circle cx="${x(e[0])}" cy="${y(e[1])}" r="4.5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`;
+    if (scrub2 !== null) {
+      const t = g.t0 + (Math.min(Math.max(scrub2, 0), x1) - g.left) / (x1 - g.left) * (g.now - g.t0);
+      const p = g.pts.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a), px = x(p[0]), k = Math.min(Math.max(Math.floor((p[0] - lean.start - H) / D), 0), L - 1), q = lean.v[k];
+      out += `<line x1="${px}" x2="${px}" y1="0" y2="${y1}" stroke="var(--line)" stroke-width="1"/><circle cx="${px}" cy="${y(p[1])}" r="5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`;
+      const tip = $("tip2"); tip.hidden = false; tip.replaceChildren(Object.assign(document.createElement("b"), { textContent: usd(p[1]) }),
+        new Date(p[0]).toLocaleString("en-GB", range === "all" ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) +
+        ` · that day's vote ${q > 0 ? "long" : q < 0 ? "short" : "none"}`);
+      tip.style.left = Math.min(Math.max(px - tip.offsetWidth / 2, 0), g.w - tip.offsetWidth) + "px";
+    } else $("tip2").hidden = true;
+  } else out += `<text x="${x1 / 2}" y="${y1 / 2}" text-anchor="middle">Loading the price…</text>`;
+  const lab = (t, s) => { const q = x(t); if (q > 14 && q < x1 - 14) out += `<text x="${q}" y="${g.h - 5}" text-anchor="middle">${s}</text>`; };
+  if (range === "all") for (let d = new Date(g.t0), m = d.getUTCMonth() + 1; ; m++) { const t = Date.UTC(d.getUTCFullYear(), m, 1); if (t > g.now) break; lab(t, new Date(t).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" })); }
+  else if (range === "month") for (let k = 4; k >= 0; k--) { const t = new Date(g.now - k * 7 * D); t.setHours(0, 0, 0, 0); lab(+t, t.toLocaleDateString("en-GB", { day: "numeric", month: "short" })); }
+  else { const t = new Date(g.t0); t.setMinutes(0, 0, 0); for (let k = 1; k <= 25; k++) { const q = new Date(+t + k * H); if (q.getHours() % 6 === 0) lab(+q, q.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })); } }
+  let svg = C.querySelector("svg");
+  if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("role", "img"); C.prepend(svg); }
+  const last = runs[runs.length - 1];
+  svg.setAttribute("viewBox", `0 0 ${g.w} ${g.h}`); svg.setAttribute("aria-label", "BTC price over each day's own vote: green days voted long, red days voted short." +
+    (last && last.q ? ` The last ${last.n} day${last.n > 1 ? "s" : ""} voted ${last.q > 0 ? "long" : "short"}.` : ""));
+  svg.innerHTML = out;
 }
 
 /* ---- touch and mouse */
@@ -372,6 +433,10 @@ function start() {
   C.addEventListener("pointerdown", move); C.addEventListener("pointermove", e => { if (e.pointerType === "mouse" || e.buttons) move(e); });
   for (const n of ["pointerleave", "pointercancel"]) C.addEventListener(n, leave);
   C.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") leave(); });
+  const C2 = $("chart2"), move2 = e => { scrub2 = e.clientX - C2.getBoundingClientRect().left; drawDaily(); }, leave2 = () => { scrub2 = null; drawDaily(); };
+  C2.addEventListener("pointerdown", move2); C2.addEventListener("pointermove", e => { if (e.pointerType === "mouse" || e.buttons) move2(e); });
+  for (const n of ["pointerleave", "pointercancel"]) C2.addEventListener(n, leave2);
+  C2.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") leave2(); });
   for (const b of document.querySelectorAll(".ranges button")) b.addEventListener("click", () => {
     range = b.dataset.r; scrub = null;
     for (const o of document.querySelectorAll(".ranges button")) o.setAttribute("aria-pressed", String(o === b));
