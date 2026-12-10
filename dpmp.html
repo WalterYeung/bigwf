@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#f4f6f7">
+<link rel="icon" type="image/png" href="icon-180.png">
+<title>Indicator</title>
+<style>
+:root { --bg: #f4f6f7; --ink: #12171c; --muted: #55606a; --hair: #d5dbdf; --card: #ffffff; --accent: #12171c; --bad: #b3261e; color-scheme: light; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 1rem/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1500px; margin: 0 auto; padding-block: max(14px, env(safe-area-inset-top, 0px)) 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-size: 1.25rem; margin: 0 0 2px; text-wrap: balance; }
+.muted { color: var(--muted); font-size: .9rem; margin: 0; }
+#lock { max-width: 360px; margin: 18vh auto 0; display: grid; gap: 10px; }
+#lock label { font-weight: 600; }
+#lock input { font: inherit; padding: 12px 14px; border: 1px solid var(--hair); border-radius: 10px; background: var(--card); color: var(--ink); }
+#lock button { font: inherit; font-weight: 600; padding: 12px 14px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; cursor: pointer; }
+#lock button:disabled { opacity: .6; }
+#msg.bad { color: var(--bad); }
+#hint { margin-top: 6px; }
+.card { background: var(--card); border: 1px solid var(--hair); border-radius: 12px; margin-top: 12px; overflow: hidden; }
+#chart { width: 100%; min-height: 200px; }
+#stats { min-width: 0; }
+#stats .box { max-width: none; margin: 14px 0 0; font-size: .86rem; line-height: 1.45; }
+#stats h3 { margin: 14px 0 6px; font-size: .95rem; }
+#stats .row { display: flex; gap: 18px; flex-wrap: wrap; }
+#stats .row > div { min-width: 0; overflow-x: auto; }
+#stats table { border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums; }
+#stats th, #stats td { padding: 3px 8px; border-bottom: 1px solid #e5e7eb; text-align: right; white-space: nowrap; }
+#stats th { font-weight: 600; color: #4b5563; }
+#stats td.lg { color: #2F8F5B; font-weight: 600; text-align: left; }
+#stats td.sh { color: #C8463D; font-weight: 600; text-align: left; }
+.tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px 10px 0; }
+.tools button { font: inherit; font-size: .88rem; font-weight: 600; min-width: 40px; min-height: 36px; padding: 4px 10px; border: 1px solid var(--hair); border-radius: 8px;
+  background: #e6eaed; color: var(--ink); cursor: pointer; touch-action: manipulation; }
+.tools button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.tools .sep { width: 8px; }
+#stats .warn { background: #fff7ed; border: 1px solid #fed7aa; padding: 8px 10px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <header id="head" hidden><h1 id="h1"></h1><p id="sub" class="muted"></p><p id="hint" class="muted"></p></header>
+  <form id="lock" hidden autocomplete="on">
+    <label for="pw">Password</label>
+    <input id="pw" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <button id="go" type="submit">Open</button>
+    <p id="msg" class="muted" role="status" aria-live="polite"></p>
+  </form>
+  <p id="wait" class="muted" hidden>Opening…</p>
+  <div class="card" id="card" hidden>
+    <div class="tools" id="tools" role="toolbar" aria-label="Zoom the chart">
+      <button type="button" data-r="1">1d</button><button type="button" data-r="3">3d</button><button type="button" data-r="7">1w</button><button type="button" data-r="30">1m</button><button type="button" data-r="all" aria-pressed="true">All</button>
+      <span class="sep"></span>
+      <button type="button" data-z="0.5" aria-label="Zoom in">+</button><button type="button" data-z="2" aria-label="Zoom out">&minus;</button>
+      <button type="button" data-p="-1" aria-label="Earlier">&#9664;</button><button type="button" data-p="1" aria-label="Later">&#9654;</button>
+    </div>
+    <div id="chart"></div>
+  </div>
+  <div id="stats"></div>
+</main>
+<script src="plotly-3.7.0.min.js"></script>
+<script>
+/* The chart's data is dpmp.json, locked (AES-GCM) with the same key as this site's data.json: the password that opens the main page opens this one.
+   A browser that already opened the main page has the key saved and opens this page directly. */
+const $ = id => document.getElementById(id);
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const keep = { get: () => { try { return localStorage.getItem("bigwf"); } catch (e) { return null; } },
+  set: v => { try { v ? localStorage.setItem("bigwf", v) : localStorage.removeItem("bigwf"); } catch (e) {} } };
+let sealed = null;
+async function getSealed() {
+  if (sealed) return sealed;
+  const r = await fetch("dpmp.json?t=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) throw Object.assign(new Error("fetch"), { net: true });
+  return (sealed = await r.json());
+}
+async function derive(pw, d) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: bytes(d.salt), iterations: d.n }, k, 256));
+}
+async function unseal(raw, d) {
+  const k = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(d.iv) }, k, bytes(d.data));
+  const txt = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  return JSON.parse(txt);
+}
+const touch = matchMedia("(pointer: coarse)").matches, narrow = () => innerWidth < 760;
+function refit(gd) {
+  let busy = false;
+  const ms = s => { s = String(s).replace(" ", "T"); if (!/([zZ]|[+-]\d\d:?\d\d)$/.test(s)) s += "Z"; return Date.parse(s); };
+  gd.on("plotly_relayout", ev => {
+    if (busy) return; let a = null, b = null, hit = false;
+    for (const k in ev) { const m = k.match(/^xaxis\d*\.(range\[0\]|range\[1\]|range|autorange)$/); if (!m) continue; hit = true;
+      if (m[1] === "range[0]") a = ev[k]; else if (m[1] === "range[1]") b = ev[k]; else if (m[1] === "range") { a = ev[k][0]; b = ev[k][1]; } else { a = null; b = null; } }
+    if (!hit) return;
+    const lo = a ? ms(a) : -Infinity, hi = b ? ms(b) : Infinity;
+    const rng = tr => { let mn = Infinity, mx = -Infinity; for (let i = 0; i < tr.x.length; i++) { const t = ms(tr.x[i]); if (t >= lo && t <= hi) { const v = tr.y[i]; if (v < mn) mn = v; if (v > mx) mx = v; } }
+      if (!isFinite(mn)) return null; const p = (mx - mn) * 0.06 || 1; return [mn - p, mx + p]; };
+    const btc = gd.data.find(d => d.name === "BTC"), eq = gd.data.find(d => d.name === "replay return");
+    const u = {}, r1 = btc && rng(btc), r3 = eq && rng(eq); if (r1) u["yaxis.range"] = r1; if (r3) u["yaxis3.range"] = r3; if (!r1 && !r3) return;
+    busy = true; Plotly.relayout(gd, u).then(() => { busy = false; }, () => { busy = false; });
+  });
+}
+function draw(P) {
+  $("lock").hidden = true; $("wait").hidden = true;
+  $("h1").textContent = P.head.title; $("sub").textContent = P.head.sub;
+  $("hint").textContent = touch ? "Use the buttons above the chart: 1d · 3d · 1w · 1m · All, + / − to zoom, ◀ ▶ to move along. Tap an arrow for what BTC did next."
+                                : "Use the buttons above the chart, or drag across it to zoom in, scroll to zoom in and out, double-click to go back. Hover an arrow for what BTC did next.";
+  $("head").hidden = false; $("card").hidden = false;
+  const L = P.fig.layout;
+  L.height = narrow() ? 700 : 880; L.showlegend = !narrow(); L.dragmode = touch ? false : "zoom";      // touch: the chart never takes a swipe, so the page still scrolls
+  if (L.xaxis3 && L.xaxis3.rangeselector) L.xaxis3.rangeselector.visible = false;                         // the page's own buttons replace Plotly's
+  L.margin = narrow() ? { l: 48, r: 8, t: 26, b: 30 } : { l: 60, r: 20, t: 30, b: 64 };
+  if (touch) ["yaxis", "yaxis2", "yaxis3"].forEach(k => { if (L[k]) L[k].fixedrange = true; });
+  if (narrow()) (L.annotations || []).forEach(a => { if (P.short && P.short[a.text]) a.text = P.short[a.text]; a.font = Object.assign({}, a.font, { size: 10.5 }); });
+  const cfg = { scrollZoom: !touch, displaylogo: false, responsive: true, doubleClick: "reset+autosize",
+    modeBarButtonsToRemove: ["select2d", "lasso2d", "autoScale2d", "toImage"], displayModeBar: touch ? false : "hover" };
+  Plotly.newPlot("chart", P.fig.data, L, cfg).then(gd => { refit(gd); tools(gd); });
+  $("stats").innerHTML = P.stats;      // written by build_dpmp.py on the Mac and opened with the key: not outside text
+}
+function tools(gd) {
+  const btc = gd.data.find(d => d.name === "BTC"), ms = s => Date.parse(String(s).replace(" ", "T") + "Z");
+  const t0 = ms(btc.x[0]), t1 = ms(btc.x[btc.x.length - 1]), D = 864e5, fmt = t => new Date(t).toISOString().slice(0, 16).replace("T", " ");
+  const press = b => document.querySelectorAll("#tools [data-r]").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+  const cur = () => { const r = gd.layout.xaxis3.range || gd.layout.xaxis.range; return [ms(r[0]), ms(r[1])]; };
+  const go = (a, b) => { const w = Math.min(b - a, t1 - t0); if (a < t0) { a = t0; b = a + w; } if (b > t1) { b = t1; a = b - w; } Plotly.relayout(gd, { "xaxis3.range": [fmt(a), fmt(b)] }); };
+  document.querySelectorAll("#tools button").forEach(b => b.addEventListener("click", () => {
+    const [a, z] = cur(), w = z - a, c = (a + z) / 2;
+    if (b.dataset.r) { press(b); return b.dataset.r === "all" ? Plotly.relayout(gd, { "xaxis3.autorange": true }) : go(t1 - b.dataset.r * D, t1); }
+    press(null);
+    if (b.dataset.z) { const h = Math.max(w * b.dataset.z / 2, 3 * 36e5); return go(c - h, c + h); }
+    if (b.dataset.p) return go(a + b.dataset.p * w / 2, z + b.dataset.p * w / 2);
+  }));
+  gd.on("plotly_relayout", ev => { if (ev["xaxis3.range[0]"] || ev["xaxis.range[0]"]) press(null); });
+}
+async function openWith(raw) { return unseal(raw, await getSealed()); }
+$("lock").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const pw = $("pw").value.normalize("NFC").toLowerCase().replace(/\s+/g, ""), go = $("go"), msg = $("msg");
+  if (!pw) { $("pw").focus(); return; }
+  go.disabled = true; msg.className = "muted"; msg.textContent = "Checking…";
+  try {
+    const d = await getSealed(), raw = await derive(pw, d), P = await unseal(raw, d);
+    keep.set(btoa(String.fromCharCode(...raw))); msg.textContent = ""; draw(P);
+  } catch (e) {
+    msg.className = "bad"; msg.textContent = e.net ? "Could not load the page's data. Check the connection and try again." : "That password does not open this page.";
+  } finally { go.disabled = false; }
+});
+(async () => {
+  const saved = keep.get();
+  if (saved) {
+    $("wait").hidden = false;
+    try { draw(await openWith(bytes(saved))); return; }
+    catch (e) { $("wait").hidden = true; if (e.net) { $("msg").textContent = "Could not load the page's data. Check the connection and reload."; } }
+  }
+  $("lock").hidden = false; $("pw").focus();
+})();
+</script>
+</body>
+</html>
