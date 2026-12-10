@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" href="icon-180.png">
 <title>Indicator</title>
 <style>
-:root { --bg: #f4f6f7; --ink: #12171c; --muted: #55606a; --hair: #d5dbdf; --card: #ffffff; --accent: #12171c; --bad: #b3261e; color-scheme: light; }
+:root { --bg: #f4f6f7; --ink: #12171c; --muted: #55606a; --hair: #d5dbdf; --card: #ffffff; --chip: #e6eaed; --long: #2F8F5B; --short: #C8463D; --bad: #b3261e; color-scheme: light; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
@@ -23,28 +23,35 @@ h1 { font-size: 1.25rem; margin: 0 0 2px; text-wrap: balance; }
 #lock { max-width: 360px; margin: 18vh auto 0; display: grid; gap: 10px; }
 #lock label { font-weight: 600; }
 #lock input { font: inherit; padding: 12px 14px; border: 1px solid var(--hair); border-radius: 10px; background: var(--card); color: var(--ink); }
-#lock button { font: inherit; font-weight: 600; padding: 12px 14px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; cursor: pointer; }
+#lock button { font: inherit; font-weight: 600; padding: 12px 14px; border: 0; border-radius: 10px; background: var(--ink); color: #fff; cursor: pointer; }
 #lock button:disabled { opacity: .6; }
-#msg.bad { color: var(--bad); }
+.bad { color: var(--bad) !important; }
 #hint { margin-top: 6px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 12px; }
+.c { background: var(--card); border: 1px solid var(--hair); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.c h2 { font-size: .78rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
+.big { font-size: 2rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.lg { color: var(--long) !important; } .sh { color: var(--short) !important; }
+.gauge { position: relative; height: 10px; border-radius: 5px; margin: 10px 0 4px; background: linear-gradient(90deg, var(--short) 0%, #f2b0aa 25%, #f3f2ee 45%, #f3f2ee 55%, #a5dcb6 75%, var(--long) 100%); }
+.gauge i { position: absolute; top: -4px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px #fff; }
+.gauge b { position: absolute; top: -3px; width: 1px; height: 16px; background: rgba(18,23,28,.35); }
+.scale { display: flex; justify-content: space-between; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .card { background: var(--card); border: 1px solid var(--hair); border-radius: 12px; margin-top: 12px; overflow: hidden; }
-#chart { width: 100%; min-height: 200px; }
-#stats { min-width: 0; }
-#stats .box { max-width: none; margin: 14px 0 0; font-size: .86rem; line-height: 1.45; }
-#stats h3 { margin: 14px 0 6px; font-size: .95rem; }
-#stats .row { display: flex; gap: 18px; flex-wrap: wrap; }
-#stats .row > div { min-width: 0; overflow-x: auto; }
-#stats table { border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums; }
-#stats th, #stats td { padding: 3px 8px; border-bottom: 1px solid #e5e7eb; text-align: right; white-space: nowrap; }
-#stats th { font-weight: 600; color: #4b5563; }
-#stats td.lg { color: #2F8F5B; font-weight: 600; text-align: left; }
-#stats td.sh { color: #C8463D; font-weight: 600; text-align: left; }
 .tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px 10px 0; }
 .tools button { font: inherit; font-size: .88rem; font-weight: 600; min-width: 40px; min-height: 36px; padding: 4px 10px; border: 1px solid var(--hair); border-radius: 8px;
-  background: #e6eaed; color: var(--ink); cursor: pointer; touch-action: manipulation; }
+  background: var(--chip); color: var(--ink); cursor: pointer; touch-action: manipulation; }
 .tools button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 .tools .sep { width: 8px; }
-#stats .warn { background: #fff7ed; border: 1px solid #fed7aa; padding: 8px 10px; border-radius: 8px; }
+#chart { width: 100%; min-height: 200px; }
+.box { margin: 14px 0 0; font-size: .86rem; line-height: 1.45; min-width: 0; }
+.box h3 { margin: 14px 0 6px; font-size: .95rem; }
+.row { display: flex; gap: 18px; flex-wrap: wrap; }
+.row > div, .scroll { min-width: 0; overflow-x: auto; }
+table { border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums; }
+th, td { padding: 3px 8px; border-bottom: 1px solid #e5e7eb; text-align: right; white-space: nowrap; }
+th { font-weight: 600; color: #4b5563; }
+td.lg, td.sh { font-weight: 600; text-align: left; }
+.warn { background: #fff7ed; border: 1px solid #fed7aa; padding: 8px 10px; border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -57,6 +64,12 @@ h1 { font-size: 1.25rem; margin: 0 0 2px; text-wrap: balance; }
     <p id="msg" class="muted" role="status" aria-live="polite"></p>
   </form>
   <p id="wait" class="muted" hidden>Opening…</p>
+  <section class="cards" id="cards" hidden aria-live="polite">
+    <div class="c"><h2>Oscillator now</h2><div class="big" id="o-val">–</div><div class="gauge" aria-hidden="true"><b style="left:25%"></b><b style="left:75%"></b><i id="o-mark"></i></div>
+      <div class="scale"><span>−100 short</span><span>−50</span><span>0</span><span>+50</span><span>+100 long</span></div><p class="muted" id="o-txt"></p></div>
+    <div class="c"><h2>Last signal</h2><div class="big" id="s-val">–</div><p class="muted" id="s-txt"></p></div>
+    <div class="c"><h2>Live feed</h2><div class="big" id="f-val" style="font-size:1.35rem">–</div><p class="muted" id="f-txt"></p></div>
+  </section>
   <div class="card" id="card" hidden>
     <div class="tools" id="tools" role="toolbar" aria-label="Zoom the chart">
       <button type="button" data-r="1">1d</button><button type="button" data-r="3">3d</button><button type="button" data-r="7">1w</button><button type="button" data-r="30">1m</button><button type="button" data-r="all" aria-pressed="true">All</button>
@@ -66,22 +79,32 @@ h1 { font-size: 1.25rem; margin: 0 0 2px; text-wrap: balance; }
     </div>
     <div id="chart"></div>
   </div>
+  <section class="box" id="recent" hidden><h3>Recent signals</h3><div class="scroll"><table id="rtab"></table></div>
+    <p class="muted">BTC move after the signal, in bps, signed so that + means BTC went the signal's way. … = not there yet.</p></section>
   <div id="stats"></div>
 </main>
 <script src="plotly-3.7.0.min.js"></script>
 <script>
-/* The chart's data is dpmp.json, locked (AES-GCM) with the same key as this site's data.json: the password that opens the main page opens this one.
-   A browser that already opened the main page has the key saved and opens this page directly. */
+/* Two locked files, both with the key of this site's data.json (the bigwf password opens them; a browser that opened the main page has the key saved):
+   dpmp.json = the history before today (UTC), dpmp_live.json = today + signals + stats, rewritten every 10 minutes by the Mac. The page re-reads them every 5 minutes. */
 const $ = id => document.getElementById(id);
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const keep = { get: () => { try { return localStorage.getItem("bigwf"); } catch (e) { return null; } },
   set: v => { try { v ? localStorage.setItem("bigwf", v) : localStorage.removeItem("bigwf"); } catch (e) {} } };
-let sealed = null;
-async function getSealed() {
-  if (sealed) return sealed;
-  const r = await fetch("dpmp.json?t=" + Date.now(), { cache: "no-store" });
+const GRN = "#2F8F5B", RED = "#C8463D", NEU = "#F3F2EE", INK = "#1d1d1f", MUTED = "#6b7280", BLUE = "#2563eb", GRID = "#eef0f2";
+const fmt = t => new Date(t).toISOString().slice(0, 16).replace("T", " ");
+const msOf = s => { s = String(s).replace(" ", "T"); if (!/([zZ]|[+-]\d\d:?\d\d)$/.test(s)) s += "Z"; return Date.parse(s); };
+const day = t => new Date(t).toLocaleString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " UTC";
+const local = t => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const sg = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(0);
+const ago = ms => { const m = Math.round(ms / 6e4); return m < 90 ? m + " min ago" : m < 2880 ? (m / 60).toFixed(1) + " h ago" : (m / 1440).toFixed(1) + " days ago"; };
+const touch = matchMedia("(pointer: coarse)").matches, narrow = () => innerWidth < 760;
+let KEY = null, HIST = null, LIVE = null, GD = null, busy = false;
+
+async function sealed(name) {
+  const r = await fetch(name + "?t=" + Date.now(), { cache: "no-store" });
   if (!r.ok) throw Object.assign(new Error("fetch"), { net: true });
-  return (sealed = await r.json());
+  return r.json();
 }
 async function derive(pw, d) {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
@@ -90,67 +113,140 @@ async function derive(pw, d) {
 async function unseal(raw, d) {
   const k = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(d.iv) }, k, bytes(d.data));
-  const txt = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
-  return JSON.parse(txt);
+  return JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
 }
-const touch = matchMedia("(pointer: coarse)").matches, narrow = () => innerWidth < 760;
-function refit(gd) {
-  let busy = false;
-  const ms = s => { s = String(s).replace(" ", "T"); if (!/([zZ]|[+-]\d\d:?\d\d)$/.test(s)) s += "Z"; return Date.parse(s); };
-  gd.on("plotly_relayout", ev => {
-    if (busy) return; let a = null, b = null, hit = false;
-    for (const k in ev) { const m = k.match(/^xaxis\d*\.(range\[0\]|range\[1\]|range|autorange)$/); if (!m) continue; hit = true;
-      if (m[1] === "range[0]") a = ev[k]; else if (m[1] === "range[1]") b = ev[k]; else if (m[1] === "range") { a = ev[k][0]; b = ev[k][1]; } else { a = null; b = null; } }
-    if (!hit) return;
-    const lo = a ? ms(a) : -Infinity, hi = b ? ms(b) : Infinity;
-    const rng = tr => { let mn = Infinity, mx = -Infinity; for (let i = 0; i < tr.x.length; i++) { const t = ms(tr.x[i]); if (t >= lo && t <= hi) { const v = tr.y[i]; if (v < mn) mn = v; if (v > mx) mx = v; } }
-      if (!isFinite(mn)) return null; const p = (mx - mn) * 0.06 || 1; return [mn - p, mx + p]; };
-    const btc = gd.data.find(d => d.name === "BTC"), eq = gd.data.find(d => d.name === "replay return");
-    const u = {}, r1 = btc && rng(btc), r3 = eq && rng(eq); if (r1) u["yaxis.range"] = r1; if (r3) u["yaxis3.range"] = r3; if (!r1 && !r3) return;
-    busy = true; Plotly.relayout(gd, u).then(() => { busy = false; }, () => { busy = false; });
-  });
+async function loadAll(raw) {
+  const [h, l] = await Promise.all([sealed("dpmp.json"), sealed("dpmp_live.json")]);
+  return [await unseal(raw, h), await unseal(raw, l)];
 }
-function draw(P) {
-  $("lock").hidden = true; $("wait").hidden = true;
-  $("h1").textContent = P.head.title; $("sub").textContent = P.head.sub;
-  $("hint").textContent = touch ? "Use the buttons above the chart: 1d · 3d · 1w · 1m · All, + / − to zoom, ◀ ▶ to move along. Tap an arrow for what BTC did next."
-                                : "Use the buttons above the chart, or drag across it to zoom in, scroll to zoom in and out, double-click to go back. Hover an arrow for what BTC did next.";
-  $("head").hidden = false; $("card").hidden = false;
-  const L = P.fig.layout;
-  L.height = narrow() ? 700 : 880; L.showlegend = !narrow(); L.dragmode = touch ? false : "zoom";      // touch: the chart never takes a swipe, so the page still scrolls
-  if (L.xaxis3 && L.xaxis3.rangeselector) L.xaxis3.rangeselector.visible = false;                         // the page's own buttons replace Plotly's
-  L.margin = narrow() ? { l: 48, r: 8, t: 26, b: 30 } : { l: 60, r: 20, t: 30, b: 64 };
-  if (touch) ["yaxis", "yaxis2", "yaxis3"].forEach(k => { if (L[k]) L[k].fixedrange = true; });
-  if (narrow()) (L.annotations || []).forEach(a => { if (P.short && P.short[a.text]) a.text = P.short[a.text]; a.font = Object.assign({}, a.font, { size: 10.5 }); });
-  const cfg = { scrollZoom: !touch, displaylogo: false, responsive: true, doubleClick: "reset+autosize",
-    modeBarButtonsToRemove: ["select2d", "lasso2d", "autoScale2d", "toImage"], displayModeBar: touch ? false : "hover" };
-  Plotly.newPlot("chart", P.fig.data, L, cfg).then(gd => { refit(gd); tools(gd); });
-  $("stats").innerHTML = P.stats;      // written by build_dpmp.py on the Mac and opened with the key: not outside text
+
+/* ---- one series from the two files (the live file starts where the history ends) */
+function combine(H, L) {
+  const P = { t: [], x: [], net: [], osc: [], btc: [], eq: [] };
+  for (const D of [H, L]) for (let i = 0; i < D.n; i++) {
+    const t = D.t0 + i * D.step; if (P.t.length && t <= P.t[P.t.length - 1]) continue;
+    P.t.push(t); P.x.push(fmt(t)); P.net.push(D.net[i]); P.osc.push(D.osc[i]); P.btc.push(D.btc[i]); P.eq.push(D.eq[i]);
+  }
+  return P;
+}
+const TITLES = [["BTC · background: DPMP net-exposure oscillator (green long, red short) · arrows: signals", "BTC · bands = oscillator · ▲▼ = signals"],
+  ["Oscillator = 100 × tanh(net exposure / its trailing 30-day p75) · signals at ±50, re-armed inside ±10", "Oscillator (+100 long … −100 short) · signals at ±50"],
+  ["Return, % of pool: the replay (capital limit as live) to 9 Dec, then the twin's closed legs", "Return, % of pool"]];
+function figure(P, L) {
+  const nar = narrow(), m = L.meta, fw = v => v == null ? "…" : sg(v);
+  const hv = P.x.map((x, i) => `${x} UTC<br>BTC ${P.btc[i].toLocaleString("en-US")}<br>osc ${sg(P.osc[i])} · net ${sg(P.net[i])}% of pool`);
+  const data = [
+    { type: "heatmap", x: P.x, y: [0.5], z: [P.osc], zmin: -100, zmax: 100, colorscale: [[0, RED], [0.5, NEU], [1, GRN]], opacity: 0.45, showscale: false, hoverinfo: "skip", xaxis: "x", yaxis: "y4" },
+    { type: "scatter", mode: "lines", x: P.x, y: P.btc, line: { color: INK, width: 1.3 }, name: "BTC", text: hv, hoverinfo: "text", xaxis: "x", yaxis: "y" }];
+  for (const [sd, nm, col, sym] of [[1, "LONG signal", GRN, "triangle-up"], [-1, "SHORT signal", RED, "triangle-down"]]) {
+    const S = L.sigs.filter(s => s.s === sd);
+    data.push({ type: "scatter", mode: "markers", x: S.map(s => fmt(s.t)), y: S.map(s => s.b * (sd > 0 ? 0.985 : 1.015)), name: nm, xaxis: "x", yaxis: "y", hoverinfo: "text",
+      marker: { symbol: sym, size: 12, color: col, line: { color: "white", width: 1 } },
+      text: S.map(s => `${nm.split(" ")[0]} ${fmt(s.t)} UTC<br>osc ${sg(s.o)} · BTC ${s.b.toLocaleString("en-US")}<br>BTC after, signed: 1h ${fw(s["1h"])} · 4h ${fw(s["4h"])} · 24h ${fw(s["24h"])} bps`) });
+  }
+  for (const [f, col, nm] of [[v => Math.max(v, 0), GRN, "oscillator long side"], [v => Math.min(v, 0), RED, "oscillator short side"]])
+    data.push({ type: "scatter", mode: "lines", x: P.x, y: P.osc.map(f), line: { color: col, width: 0.8, shape: "hv" }, fill: "tozeroy", fillcolor: col, name: nm, xaxis: "x2", yaxis: "y2",
+      hovertemplate: "%{x} UTC<br>osc %{y:+.0f}<extra></extra>" });
+  data.push({ type: "scatter", mode: "lines", x: P.x, y: P.eq, line: { color: BLUE, width: 1.5 }, name: "return", xaxis: "x3", yaxis: "y3", hovertemplate: "%{x} UTC<br>%{y:+.1f}% of pool<extra></extra>" });
+  const ax = { gridcolor: GRID, zeroline: false, linecolor: "#d1d5db", tickfont: { size: nar ? 10 : 11 } };
+  const vline = (t, dash) => ({ type: "line", xref: "x", yref: "paper", x0: fmt(t), x1: fmt(t), y0: 0, y1: 1, line: { color: MUTED, width: 1, dash } });
+  const hline = (y, dash) => ({ type: "line", xref: "x2 domain", x0: 0, x1: 1, yref: "y2", y0: y, y1: y, line: { color: MUTED, width: 1, dash } });
+  const title = (k, y) => ({ text: TITLES[k][nar ? 1 : 0], xref: "paper", yref: "paper", x: 0.5, y, xanchor: "center", yanchor: "bottom", showarrow: false, font: { size: nar ? 10.5 : 11.5, color: INK } });
+  const layout = {
+    uirevision: "keep", height: nar ? 700 : 880, showlegend: !nar, hovermode: "closest", dragmode: touch ? false : "zoom", paper_bgcolor: "#fff", plot_bgcolor: "#fff",
+    margin: nar ? { l: 48, r: 8, t: 26, b: 30 } : { l: 60, r: 20, t: 30, b: 64 }, font: { family: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif", color: INK },
+    legend: { orientation: "h", x: 0, xanchor: "left", y: -0.035, yanchor: "top", font: { size: 11 } },
+    xaxis: Object.assign({ anchor: "y", matches: "x3", showticklabels: false, type: "date" }, ax), xaxis2: Object.assign({ anchor: "y2", matches: "x3", showticklabels: false, type: "date" }, ax),
+    xaxis3: Object.assign({ anchor: "y3", type: "date" }, ax),
+    yaxis: Object.assign({ domain: [0.48, 1], tickformat: ",.0f", fixedrange: touch }, ax), yaxis2: Object.assign({ domain: [0.215, 0.45], range: [-100, 100], fixedrange: true }, ax),
+    yaxis3: Object.assign({ domain: [0, 0.18], fixedrange: touch }, ax), yaxis4: { overlaying: "y", range: [0, 1], visible: false, fixedrange: true },
+    shapes: [vline(m.t1111, "dot"), vline(m.t_live, "dash"), hline(50, "dash"), hline(-50, "dash"), hline(0, "dot")],
+    annotations: [title(0, 1), title(1, 0.45), title(2, 0.18),
+      { text: "live (twin) →", xref: "x", yref: "y domain", x: fmt(m.t_live), y: 0.985, xanchor: "left", yanchor: "top", showarrow: false, font: { size: 10, color: MUTED }, bgcolor: "rgba(255,255,255,.8)" }]
+  };
+  return [data, layout];
+}
+
+/* ---- the price and return axes follow the visible window */
+function fitY(gd) {
+  const r = gd.layout.xaxis3.range, auto = gd.layout.xaxis3.autorange;
+  if (auto || !r) { busy = true; return Plotly.relayout(gd, { "yaxis.autorange": true, "yaxis3.autorange": true }).finally(() => { busy = false; }); }
+  const lo = msOf(r[0]), hi = msOf(r[1]);
+  const rng = tr => { let mn = Infinity, mx = -Infinity; for (let i = 0; i < tr.x.length; i++) { const t = msOf(tr.x[i]); if (t >= lo && t <= hi) { const v = tr.y[i]; if (v < mn) mn = v; if (v > mx) mx = v; } }
+    if (!isFinite(mn)) return null; const p = (mx - mn) * 0.06 || 1; return [mn - p, mx + p]; };
+  const b = gd.data.find(d => d.name === "BTC"), e = gd.data.find(d => d.name === "return"), u = {}, r1 = rng(b), r3 = rng(e);
+  if (r1) u["yaxis.range"] = r1; if (r3) u["yaxis3.range"] = r3; if (!r1 && !r3) return;
+  busy = true; return Plotly.relayout(gd, u).finally(() => { busy = false; });
 }
 function tools(gd) {
-  const btc = gd.data.find(d => d.name === "BTC"), ms = s => Date.parse(String(s).replace(" ", "T") + "Z");
-  const t0 = ms(btc.x[0]), t1 = ms(btc.x[btc.x.length - 1]), D = 864e5, fmt = t => new Date(t).toISOString().slice(0, 16).replace("T", " ");
   const press = b => document.querySelectorAll("#tools [data-r]").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
-  const cur = () => { const r = gd.layout.xaxis3.range || gd.layout.xaxis.range; return [ms(r[0]), ms(r[1])]; };
-  const go = (a, b) => { const w = Math.min(b - a, t1 - t0); if (a < t0) { a = t0; b = a + w; } if (b > t1) { b = t1; a = b - w; } Plotly.relayout(gd, { "xaxis3.range": [fmt(a), fmt(b)] }); };
+  const bounds = () => { const x = gd.data.find(d => d.name === "BTC").x; return [msOf(x[0]), msOf(x[x.length - 1])]; };
+  const cur = () => { const r = gd.layout.xaxis3.range; return [msOf(r[0]), msOf(r[1])]; };
+  const go = (a, b) => { const [t0, t1] = bounds(), w = Math.min(b - a, t1 - t0); if (a < t0) { a = t0; b = a + w; } if (b > t1) { b = t1; a = b - w; } Plotly.relayout(gd, { "xaxis3.range": [fmt(a), fmt(b)] }); };
   document.querySelectorAll("#tools button").forEach(b => b.addEventListener("click", () => {
     const [a, z] = cur(), w = z - a, c = (a + z) / 2;
-    if (b.dataset.r) { press(b); return b.dataset.r === "all" ? Plotly.relayout(gd, { "xaxis3.autorange": true }) : go(t1 - b.dataset.r * D, t1); }
+    if (b.dataset.r) { press(b); return b.dataset.r === "all" ? Plotly.relayout(gd, { "xaxis3.autorange": true }) : go(bounds()[1] - b.dataset.r * 864e5, bounds()[1]); }
     press(null);
     if (b.dataset.z) { const h = Math.max(w * b.dataset.z / 2, 3 * 36e5); return go(c - h, c + h); }
     if (b.dataset.p) return go(a + b.dataset.p * w / 2, z + b.dataset.p * w / 2);
   }));
-  gd.on("plotly_relayout", ev => { if (ev["xaxis3.range[0]"] || ev["xaxis.range[0]"]) press(null); });
+  gd.on("plotly_relayout", ev => {
+    if (busy) return; let hit = false, user = false;
+    for (const k in ev) { const m = k.match(/^xaxis\d*\.(range\[0\]|range\[1\]|range|autorange)$/); if (m) { hit = true; if (m[1] !== "autorange" && !ev["xaxis3.range"]) user = true; } }
+    if (!hit) return; if (user) press(null); fitY(gd);
+  });
 }
-async function openWith(raw) { return unseal(raw, await getSealed()); }
+
+/* ---- the cards, the recent-signals table and the stats */
+function panels(P, L) {
+  const n = P.t.length - 1, o = P.osc[n], m = L.meta, now = Date.now();
+  $("o-val").textContent = sg(o); $("o-val").className = "big " + (o >= 50 ? "lg" : o <= -50 ? "sh" : "");
+  $("o-mark").style.left = ((o + 100) / 2) + "%";
+  $("o-txt").textContent = `Book ${P.net[n] > 0 ? "net long" : P.net[n] < 0 ? "net short" : "flat"} ${sg(P.net[n])}% of the pool` + (m.nopen != null ? `, ${m.nopen} leg${m.nopen === 1 ? "" : "s"} open` : "") + ` · at ${day(P.t[n])}`;
+  const s = L.sigs[L.sigs.length - 1];
+  if (s) {
+    const mv = (P.btc[n] / s.b - 1) * 100 * s.s;
+    $("s-val").textContent = s.s > 0 ? "LONG" : "SHORT"; $("s-val").className = "big " + (s.s > 0 ? "lg" : "sh");
+    $("s-txt").textContent = `${day(s.t)} (${ago(now - s.t)}) at BTC ${s.b.toLocaleString("en-US")}, oscillator ${sg(s.o)}. Since then BTC ${P.btc[n] >= s.b ? "up" : "down"} ${Math.abs((P.btc[n] / s.b - 1) * 100).toFixed(2)}%: ${mv >= 0 ? "with" : "against"} the signal.`;
+  }
+  const age = now - m.twin_t_last, stale = age > 30 * 6e4;
+  $("f-val").textContent = stale ? "Stalled" : "Live"; $("f-val").className = "big " + (stale ? "sh" : "lg");
+  $("f-txt").textContent = `The twin's book as of ${day(m.twin_t_last)} (your time ${local(m.twin_t_last)}), ${ago(age)}. ` +
+    (stale ? "Nothing new for over 30 minutes: the twin may be paused (for example after a code update) or the Mac asleep." : "The Mac updates this every 10 minutes; this page re-reads it every 5.");
+  const rows = L.sigs.slice(-10).reverse().map(s => `<tr><td>${fmt(s.t)}</td><td class="${s.s > 0 ? "lg" : "sh"}">${s.s > 0 ? "LONG" : "SHORT"}</td><td>${sg(s.o)}</td><td>${s.b.toLocaleString("en-US")}</td>` +
+    ["1h", "4h", "24h"].map(k => `<td>${s[k] == null ? "…" : sg(s[k])}</td>`).join("") + "</tr>").join("");
+  $("rtab").innerHTML = `<tr><th>time (UTC)</th><th>signal</th><th>osc</th><th>BTC</th><th>after 1h</th><th>4h</th><th>24h</th></tr>${rows}`;
+  $("stats").innerHTML = L.stats;      // written by the Mac's updater and opened with the key: not outside text
+}
+function show() {
+  const P = combine(HIST, LIVE), [data, layout] = figure(P, LIVE);
+  $("h1").textContent = LIVE.head.title; $("sub").textContent = LIVE.head.sub;
+  $("hint").textContent = touch ? "Buttons above the chart: 1d · 3d · 1w · 1m · All, + / − to zoom, ◀ ▶ to move along. Tap an arrow for what BTC did next. Not a tested trading rule, and not advice."
+    : "Buttons above the chart, or drag across it to zoom in, scroll to zoom in and out, double-click to go back. Hover an arrow for what BTC did next. Not a tested trading rule, and not advice.";
+  for (const id of ["head", "cards", "card", "recent"]) $(id).hidden = false;
+  $("lock").hidden = true; $("wait").hidden = true; panels(P, LIVE);
+  const cfg = { scrollZoom: !touch, displaylogo: false, responsive: true, doubleClick: "reset+autosize", modeBarButtonsToRemove: ["select2d", "lasso2d", "autoScale2d", "toImage"], displayModeBar: touch ? false : "hover" };
+  if (!GD) return Plotly.newPlot("chart", data, layout, cfg).then(gd => { GD = gd; tools(gd); });
+  return Plotly.react(GD, data, layout, cfg).then(() => fitY(GD));
+}
+async function refresh() {
+  if (!KEY || document.hidden) return;
+  try {
+    const L = await unseal(KEY, await sealed("dpmp_live.json"));
+    if (L.t0 !== LIVE.t0) HIST = await unseal(KEY, await sealed("dpmp.json"));        // a new day: the history file has grown
+    LIVE = L; show();
+  } catch (e) { $("f-txt").textContent += " (The last re-read failed; it tries again in 5 minutes.)"; }
+}
+setInterval(refresh, 5 * 6e4); document.addEventListener("visibilitychange", refresh);
+
 $("lock").addEventListener("submit", async ev => {
   ev.preventDefault();
   const pw = $("pw").value.normalize("NFC").toLowerCase().replace(/\s+/g, ""), go = $("go"), msg = $("msg");
   if (!pw) { $("pw").focus(); return; }
   go.disabled = true; msg.className = "muted"; msg.textContent = "Checking…";
   try {
-    const d = await getSealed(), raw = await derive(pw, d), P = await unseal(raw, d);
-    keep.set(btoa(String.fromCharCode(...raw))); msg.textContent = ""; draw(P);
+    const raw = await derive(pw, await sealed("dpmp.json")); [HIST, LIVE] = await loadAll(raw);
+    KEY = raw; keep.set(btoa(String.fromCharCode(...raw))); msg.textContent = ""; show();
   } catch (e) {
     msg.className = "bad"; msg.textContent = e.net ? "Could not load the page's data. Check the connection and try again." : "That password does not open this page.";
   } finally { go.disabled = false; }
@@ -159,8 +255,8 @@ $("lock").addEventListener("submit", async ev => {
   const saved = keep.get();
   if (saved) {
     $("wait").hidden = false;
-    try { draw(await openWith(bytes(saved))); return; }
-    catch (e) { $("wait").hidden = true; if (e.net) { $("msg").textContent = "Could not load the page's data. Check the connection and reload."; } }
+    try { const raw = bytes(saved); [HIST, LIVE] = await loadAll(raw); KEY = raw; show(); return; }
+    catch (e) { $("wait").hidden = true; if (e.net) $("msg").textContent = "Could not load the page's data. Check the connection and reload."; }
   }
   $("lock").hidden = false; $("pw").focus();
 })();
