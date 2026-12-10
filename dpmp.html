@@ -154,7 +154,7 @@ ul.how { margin: 4px 0 0; padding-left: 18px; } ul.how li { margin: 4px 0; }
         <li><b>Signals.</b> An arrow appears when the oscillator enters a zone. The next arrow on the same side needs it to come back inside ±10 first, so one push gives one arrow. Nothing here says when to get out.</li>
         <li><b>BTC.</b> The bot does not trade BTC; BTC is shown as the market the bot's coins move with.</li>
         <li><b>Where the data comes from.</b> <span id="src"></span> A point is never changed once written, so arrows don't move or disappear later.</li>
-        <li><b>Updates.</b> The Mac writes new data every 10 minutes; this page re-reads it every 5 (or press ↻). The dot at the top turns red if nothing new has come for 30 minutes.</li>
+        <li><b>Updates.</b> The Mac writes new data every 2 minutes (as the twin steps; a new point every 5); this page re-reads it every minute (or press ↻). The dot at the top turns red if nothing new has come for 30 minutes.</li>
         <li><b>Zooming.</b> The buttons above the chart work everywhere; on a computer you can also drag across the chart to zoom into that stretch, and double-click it to go back to the whole history. Tap or hover an arrow for what BTC did next.</li>
       </ul></details>
     <details class="box"><summary>Track record of the signals</summary><div id="stats"></div></details>
@@ -164,7 +164,7 @@ ul.how { margin: 4px 0 0; padding-left: 18px; } ul.how li { margin: 4px 0; }
 <script src="plotly-3.7.0.min.js"></script>
 <script>
 /* Data: two files locked with the key of this site's data.json (the bigwf password opens them; a browser that opened the main page has the key saved).
-   dpmp.json = the history before today (UTC), dpmp_live.json = today + signals + track record, rewritten every 10 minutes by the Mac. */
+   dpmp.json = the history before today (UTC), dpmp_live.json = today + signals + track record, rewritten every 2 minutes by the Mac. */
 const $ = id => document.getElementById(id);
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const store = (k) => ({ get: () => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: v => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} } });
@@ -356,7 +356,7 @@ async function refresh() {
   finally { $("rf").disabled = false; }
 }
 $("rf").addEventListener("click", refresh);
-setInterval(refresh, 5 * 6e4); document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+setInterval(refresh, 6e4); document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 setInterval(() => { if (P && LIVE) panels(P, LIVE); }, 60e3);           // keep the "… min ago" texts current
 
 $("lock").addEventListener("submit", async ev => {
