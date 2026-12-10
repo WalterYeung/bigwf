@@ -261,7 +261,7 @@ function figure(S, L) {
         line: { color: s.s > 0 ? GRN : RED, width: 5 } }))],      /* a bar along the top from each signal still inside its first 24 h to now */
     annotations: [title(0, 1), title(1, 0.405), title(2, 0.14),
       { text: "live →", xref: "x", yref: "y domain", x: fmt(m.t_live), y: 0.99, xanchor: "left", yanchor: "top", showarrow: false, font: { size: 10, color: MUTED }, bgcolor: "rgba(255,255,255,.8)" },
-      ...L.sigs.filter(running).map((s, i) => ({ text: `${s.s > 0 ? "△ LONG" : "▽ SHORT"} · first 24 h · ${left(s)}`, xref: "x", yref: "y domain", x: fmt(Math.min(s.t + D, S.t[S.t.length - 1])), y: 0.955 - i * 0.06 + 0.012,
+      ...L.sigs.filter(running).map((s, i) => ({ text: nar ? `${s.s > 0 ? "△" : "▽"} ${left(s)}` : `${s.s > 0 ? "△ LONG" : "▽ SHORT"} · first 24 h · ${left(s)}`, xref: "x", yref: "y domain", x: fmt(Math.min(s.t + D, S.t[S.t.length - 1])), y: 0.955 - i * 0.06 + 0.012,
         xanchor: "right", yanchor: "bottom", showarrow: false, font: { size: 10, color: s.s > 0 ? GRN : RED }, bgcolor: "rgba(255,255,255,.85)" }))]
   };
   return [data, layout];
