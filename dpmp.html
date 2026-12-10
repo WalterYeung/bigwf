@@ -90,6 +90,11 @@ th, td { padding: 4px 8px; border-bottom: 1px solid #e5e7eb; text-align: right; 
 th { font-weight: 600; color: #4b5563; font-size: .8rem; }
 td.lg, td.sh { font-weight: 700; text-align: left; } td.t { text-align: left; }
 td.up { color: var(--long); } td.dn { color: var(--short); }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .76rem; font-weight: 700; white-space: nowrap; }
+.pill.run { background: #fdf0d5; color: #8a5a00; } .pill.done { background: #e6eaed; color: #4b5563; }
+tr.running td { background: #fffaf0; }
+.win { margin: 8px 0 0; font-size: .86rem; color: var(--muted); } .win b { color: var(--ink); }
+.bar { height: 6px; border-radius: 3px; background: #e6eaed; margin-top: 5px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--amber); }
 .warn { background: #fff7ed; border: 1px solid #fed7aa; padding: 8px 10px; border-radius: 8px; }
 ul.how { margin: 4px 0 0; padding-left: 18px; } ul.how li { margin: 4px 0; }
 .foot { margin-top: 14px; }
@@ -126,6 +131,7 @@ ul.how { margin: 4px 0 0; padding-left: 18px; } ul.how li { margin: 4px 0; }
         <div class="sigbig" id="s-val">–</div>
         <p class="facts" id="s-when"></p>
         <p class="move" id="s-move"></p>
+        <div class="win" id="s-win"></div>
         <button class="alert" id="alert" type="button" aria-pressed="false">🔔 Alert me on new signals</button>
         <p class="muted small" id="alert-txt" style="margin-top:6px"></p>
       </div>
@@ -138,20 +144,20 @@ ul.how { margin: 4px 0 0; padding-left: 18px; } ul.how li { margin: 4px 0; }
         <button type="button" data-z="0.5" aria-label="Zoom in">+</button><button type="button" data-z="2" aria-label="Zoom out">&minus;</button>
         <button type="button" data-p="-1" aria-label="Earlier">&#9664;</button><button type="button" data-p="1" aria-label="Later">&#9654;</button>
       </div>
-      <p class="key"><span><b class="lg">▲</b> long signal</span><span><b class="sh">▼</b> short signal</span>
+      <p class="key"><span><b class="lg">▲</b> long · <b class="sh">▼</b> short signal, its 24 h over</span><span><b class="lg">△</b><b class="sh">▽</b> hollow, with a bar along the top: still inside its first 24 h</span>
         <span><span class="sw" style="background:linear-gradient(90deg,#e8a29b,#f3f2ee,#9fd2b1)"></span>background: bot net <b class="sh">short</b> … <b class="lg">long</b> (deeper = bigger)</span>
         <span>dashed line: live feed starts</span></p>
       <div id="chart"></div>
     </div>
 
     <section class="box"><h3>Recent signals</h3><div class="scroll"><table id="rtab"></table></div>
-      <p class="muted small">How BTC moved after each signal: <span class="lg">green</span> = it went the signal's way, <span class="sh">red</span> = against it. … = not there yet.</p></section>
+      <p class="muted small">How BTC moved after each signal: <span class="lg">green</span> = it went the signal's way, <span class="sh">red</span> = against it. <span class="pill run">⏳</span> = still inside its first 24 hours (its 24-h move isn't known yet; shaded rows); <span class="pill done">✓</span> = its 24 hours are over.</p></section>
 
     <details class="box" id="how"><summary>How to read this</summary>
       <ul class="how">
         <li><b>The gauge.</b> The bot holds many altcoin positions at once. Long minus short gives its net position as a share of its pool. The oscillator squeezes that into −100 … +100 against the bot's own last 30 days: +100 is as long as it ever gets, −100 as short, 0 flat.</li>
         <li><b>Zones.</b> +50 and above is the LONG zone, −50 and below the SHORT zone, between −10 and +10 neutral.</li>
-        <li><b>Signals.</b> An arrow appears when the oscillator enters a zone. The next arrow on the same side needs it to come back inside ±10 first, so one push gives one arrow. Nothing here says when to get out.</li>
+        <li><b>Signals.</b> An arrow appears when the oscillator enters a zone. The next arrow on the same side needs it to come back inside ±10 first, so one push gives one arrow. A ✕ CLOSE mark appears when the oscillator comes back inside ±10 (the same point that re-arms the next arrow).</li>
         <li><b>BTC.</b> The bot does not trade BTC; BTC is shown as the market the bot's coins move with.</li>
         <li><b>Where the data comes from.</b> <span id="src"></span> A point is never changed once written, so arrows don't move or disappear later.</li>
         <li><b>Updates.</b> The Mac writes new data every 2 minutes (as the twin steps; a new point every 5); this page re-reads it every minute (or press ↻). The dot at the top turns red if nothing new has come for 30 minutes.</li>
@@ -180,6 +186,8 @@ const pc = (v, d = 2) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixe
 const usd = v => Math.round(v).toLocaleString("en-US");
 const way = (s, k) => s[k] == null ? null : s[k] * s.s / 100;          /* BTC's move after a signal, in %, + = the signal's way */
 const fw = (s, k) => way(s, k) == null ? "not yet" : pc(way(s, k));
+const running = s => s["24h"] == null;                                    /* still inside its first 24 h: its 24-h move is not known yet */
+const left = s => { const h = (s.t + 864e5 - Date.now()) / 36e5; return h <= 0 ? "24 h due now" : h < 1 ? Math.round(h * 60) + " min left" : h.toFixed(h < 10 ? 1 : 0) + " h left"; };
 const ago = ms => { const m = Math.max(0, Math.round(ms / 6e4)); return m < 1 ? "just now" : m < 90 ? m + " min ago" : m < 2880 ? (m / 60).toFixed(1) + " h ago" : Math.round(m / 1440) + " days ago"; };
 const touch = matchMedia("(pointer: coarse)").matches, narrow = () => innerWidth < 760;
 const zoneOf = o => o >= 50 ? ["LONG zone", "lg"] : o > 10 ? ["Leaning long", "lg"] : o >= -10 ? ["Neutral", "nt"] : o > -50 ? ["Leaning short", "sh"] : ["SHORT zone", "sh"];
@@ -221,12 +229,17 @@ function figure(S, L) {
   const data = [
     { type: "heatmap", x: S.x, y: [0.5], z: [S.osc], zmin: -100, zmax: 100, colorscale: [[0, RED], [0.5, NEU], [1, GRN]], opacity: 0.45, showscale: false, hoverinfo: "skip", xaxis: "x", yaxis: "y4" },
     { type: "scatter", mode: "lines", x: S.x, y: S.btc, line: { color: INK, width: 1.4 }, name: "BTC", text: hv, hoverinfo: "text", xaxis: "x", yaxis: "y" }];
-  for (const [sd, nm, col, sym] of [[1, "LONG", GRN, "triangle-up"], [-1, "SHORT", RED, "triangle-down"]]) {
-    const Z = L.sigs.filter(s => s.s === sd);
-    data.push({ type: "scatter", mode: "markers", x: Z.map(s => fmt(s.t)), y: Z.map(s => s.b * (sd > 0 ? 0.985 : 1.015)), name: nm + " signal", xaxis: "x", yaxis: "y", hoverinfo: "text",
-      marker: { symbol: sym, size: nar ? 13 : 12, color: col, line: { color: "white", width: 1.2 } },
-      text: Z.map(s => `<b>${nm} signal</b> · ${fmt(s.t)}<br>BTC ${usd(s.b)} · oscillator ${sg(s.o)}<br>BTC after (+ = the signal's way): 1h ${fw(s, "1h")} · 4h ${fw(s, "4h")} · 24h ${fw(s, "24h")}`) });
+  for (const [sd, nm, col, sym] of [[1, "LONG", GRN, "triangle-up"], [-1, "SHORT", RED, "triangle-down"]]) for (const run of [false, true]) {
+    const Z = L.sigs.filter(s => s.s === sd && running(s) === run);
+    data.push({ type: "scatter", mode: "markers", x: Z.map(s => fmt(s.t)), y: Z.map(s => s.b * (sd > 0 ? 0.985 : 1.015)), name: nm + (run ? " signal, first 24 h" : " signal"), xaxis: "x", yaxis: "y", hoverinfo: "text",
+      marker: run ? { symbol: sym, size: nar ? 14 : 13, color: "#fff", line: { color: col, width: 2.4 } } : { symbol: sym, size: nar ? 13 : 12, color: col, line: { color: "white", width: 1.2 } },
+      text: Z.map(s => `<b>${nm} signal</b> · ${fmt(s.t)}<br>BTC ${usd(s.b)} · oscillator ${sg(s.o)}<br>` + (run ? `<b>still in its first 24 h: ${left(s)}</b><br>` : "") +
+        `BTC after (+ = the signal's way): 1h ${fw(s, "1h")} · 4h ${fw(s, "4h")} · 24h ${fw(s, "24h")}`) });
   }
+  { const Z = L.sigs.filter(s => s.c != null);                             /* CLOSE markers: the oscillator back inside ±10 */
+    data.push({ type: "scatter", mode: "markers", x: Z.map(s => fmt(s.c)), y: Z.map(s => s.cb), name: "CLOSE", xaxis: "x", yaxis: "y", hoverinfo: "text",
+      marker: { symbol: "x-thin", size: nar ? 12 : 11, line: { color: INK, width: 2.2 } },
+      text: Z.map(s => `<b>CLOSE ${s.s > 0 ? "LONG" : "SHORT"}</b> · ${fmt(s.c)}<br>BTC ${usd(s.cb)} · held ${((s.c - s.t) / 36e5).toFixed(1)} h<br>BTC from the signal: <b>${pc(s.cr / 100)}</b> (+ = the signal's way)`) }); }
   for (const [f, col, nm] of [[v => Math.max(v, 0), GRN, "osc+"], [v => Math.min(v, 0), RED, "osc−"]])
     data.push({ type: "scatter", mode: "lines", x: S.x, y: S.osc.map(f), line: { color: col, width: 0.8, shape: "hv" }, fill: "tozeroy", fillcolor: col, name: nm, xaxis: "x2", yaxis: "y2",
       hovertemplate: "<b>%{x}</b><br>oscillator %{y:+.0f}<extra></extra>" });
@@ -243,9 +256,13 @@ function figure(S, L) {
     xaxis3: Object.assign({ anchor: "y3", type: "date" }, ax),
     yaxis: Object.assign({ domain: [0.44, 1], tickformat: ",.0f", fixedrange: touch }, ax), yaxis2: Object.assign({ domain: [0.18, 0.405], range: [-100, 100], fixedrange: true, tickvals: [-100, -50, 0, 50, 100] }, ax),
     yaxis3: Object.assign({ domain: [0, 0.14], fixedrange: touch }, ax), yaxis4: { overlaying: "y", range: [0, 1], visible: false, fixedrange: true },
-    shapes: [vline(m.t1111, "dot"), vline(m.t_live, "dash"), hline(50, "dash", GRN), hline(-50, "dash", RED), hline(0, "dot")],
+    shapes: [vline(m.t1111, "dot"), vline(m.t_live, "dash"), hline(50, "dash", GRN), hline(-50, "dash", RED), hline(0, "dot"),
+      ...L.sigs.filter(running).map((s, i) => ({ type: "line", xref: "x", yref: "y domain", x0: fmt(s.t), x1: fmt(Math.min(s.t + D, S.t[S.t.length - 1])), y0: 0.955 - i * 0.06, y1: 0.955 - i * 0.06,
+        line: { color: s.s > 0 ? GRN : RED, width: 5 } }))],      /* a bar along the top from each signal still inside its first 24 h to now */
     annotations: [title(0, 1), title(1, 0.405), title(2, 0.14),
-      { text: "live →", xref: "x", yref: "y domain", x: fmt(m.t_live), y: 0.99, xanchor: "left", yanchor: "top", showarrow: false, font: { size: 10, color: MUTED }, bgcolor: "rgba(255,255,255,.8)" }]
+      { text: "live →", xref: "x", yref: "y domain", x: fmt(m.t_live), y: 0.99, xanchor: "left", yanchor: "top", showarrow: false, font: { size: 10, color: MUTED }, bgcolor: "rgba(255,255,255,.8)" },
+      ...L.sigs.filter(running).map((s, i) => ({ text: `${s.s > 0 ? "△ LONG" : "▽ SHORT"} · first 24 h · ${left(s)}`, xref: "x", yref: "y domain", x: fmt(Math.min(s.t + D, S.t[S.t.length - 1])), y: 0.955 - i * 0.06 + 0.012,
+        xanchor: "right", yanchor: "bottom", showarrow: false, font: { size: 10, color: s.s > 0 ? GRN : RED }, bgcolor: "rgba(255,255,255,.85)" }))]
   };
   return [data, layout];
 }
@@ -297,15 +314,26 @@ function panels(S, L) {
     $("s-when").innerHTML = `${when(s.t)} · ${ago(now - s.t)}<br>at BTC <b>${usd(s.b)}</b>, oscillator ${sg(s.o)}`;
     $("s-move").className = "move " + (way >= 0 ? "up" : "dn");
     $("s-move").innerHTML = `Since then BTC is <b>${mv >= 0 ? "up" : "down"} ${Math.abs(mv).toFixed(2)}%</b> — ${way >= 0 ? "<b class='lg'>with</b>" : "<b class='sh'>against</b>"} the signal so far.` +
-      (Math.sign(o) !== s.s || Math.abs(o) <= 10 ? ` The oscillator has since moved to ${zn.toLowerCase()}.` : "");
+      (Math.sign(o) !== s.s || Math.abs(o) <= 10 ? ` The oscillator has since moved to ${zn.toLowerCase()}.` : "") +
+      (s.c != null ? `<br><b>✕ CLOSE</b> ${when(s.c)} at BTC <b>${usd(s.cb)}</b>: <b class="${s.cr >= 0 ? "lg" : "sh"}">${pc(s.cr / 100)}</b> ${s.cr >= 0 ? "with" : "against"} the signal.`
+                   : `<br>Still open: CLOSE when the oscillator comes back inside ±10 (now ${sg(o)}).`);
+    const done = Math.min(1, Math.max(0, (now - s.t) / D));
+    $("s-win").innerHTML = running(s)
+      ? `<span class="pill run">⏳ first 24 h: ${left(s)}</span> until ${when(s.t + D)}<div class="bar"><i style="width:${(done * 100).toFixed(0)}%"></i></div>`
+      : `<span class="pill done">✓ 24 h over</span> BTC after 24 h: <b class="${way(s, "24h") >= 0 ? "lg" : "sh"}">${pc(way(s, "24h"))}</b> (${way(s, "24h") >= 0 ? "with" : "against"} the signal)`;
   }
   const age = now - m.twin_t_last, stale = age > 30 * 6e4;
   $("chip").className = "chip " + (stale ? "stale" : "live"); $("chip-t").textContent = (stale ? "Stalled · " : "Live · ") + "updated " + ago(age);
   $("chip").title = `The paper twin's book as of ${when(m.twin_t_last)}` + (stale ? ". Nothing new for over 30 minutes: the twin may be paused (for example after a code update) or the Mac asleep." : "");
   $("src").textContent = `Up to ${when(m.t_live - STEP)}: a replay of the bot's current code and settings (3 random draws). From ${when(m.t_live)}: a paper copy of the live bot (the "twin"), read every 10 minutes; the points up to ${when(m.first_run)} were filled in when this live page started.`;
   const cell = v => v == null ? "<td class='muted'>…</td>" : `<td class="${v > 0 ? "up" : v < 0 ? "dn" : ""}">${pc(v)}</td>`;
-  $("rtab").innerHTML = "<tr><th style='text-align:left'>when</th><th style='text-align:left'>signal</th><th>BTC</th><th>after 1 h</th><th>4 h</th><th>24 h</th></tr>" +
-    L.sigs.slice(-12).reverse().map(s => `<tr><td class="t">${when(s.t)}</td><td class="${s.s > 0 ? "lg" : "sh"}">${s.s > 0 ? "▲ LONG" : "▼ SHORT"}</td><td>${usd(s.b)}</td>${cell(way(s, "1h"))}${cell(way(s, "4h"))}${cell(way(s, "24h"))}</tr>`).join("");
+  const HZMS = { "1h": 36e5, "4h": 144e5, "24h": D }, dur = ms => { const m = Math.max(1, Math.round(ms / 6e4)); return m < 90 ? m + " min" : (m / 60).toFixed(m < 600 ? 1 : 0) + " h"; };
+  const pend = (s, k) => { const due = s.t + HZMS[k]; return `<td class='muted'>${due > now ? "in " + dur(due - now) : "…"}</td>`; };     // a move not known yet: when it will be
+  $("rtab").innerHTML = "<tr><th style='text-align:left'>when</th><th style='text-align:left'>signal</th><th style='text-align:left'>24-h window</th><th>BTC</th><th>after 1 h</th><th>4 h</th><th>24 h</th><th>CLOSE</th></tr>" +
+    L.sigs.slice(-12).reverse().map(s => `<tr${running(s) ? " class='running'" : ""}><td class="t">${when(s.t)}</td><td class="${s.s > 0 ? "lg" : "sh"}">${s.s > 0 ? (running(s) ? "△ LONG" : "▲ LONG") : (running(s) ? "▽ SHORT" : "▼ SHORT")}</td>` +
+      `<td class="t">${running(s) ? `<span class="pill run">⏳ ${left(s)}</span>` : `<span class="pill done">✓ over</span>`}</td><td>${usd(s.b)}</td>` +
+      ["1h", "4h", "24h"].map(k => way(s, k) == null ? pend(s, k) : cell(way(s, k))).join("") +
+      (s.c == null ? "<td class='muted'>open</td>" : cell(s.cr / 100).replace("</td>", ` <span class='muted'>${when(s.c)}</span></td>`)) + "</tr>").join("");
   $("stats").innerHTML = L.stats;       // written by the Mac's updater and opened with the key: not outside text
   document.title = (s && now - s.t < 30 * 6e4 ? (s.s > 0 ? "▲ NEW LONG · " : "▼ NEW SHORT · ") : "") + `${sg(o)} ${zn} · Oscillator`;
 }
