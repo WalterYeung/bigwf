@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://data-api.binance.vision wss://data-stream.binance.vision https://api.exchange.coinbase.com">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="bigwf">
+<meta name="theme-color" content="#f4f6f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101418" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>bigwf</title>
+<style>
+:root {
+  --bg: #f4f6f7; --ink: #12171c; --muted: #55606a; --hair: #d5dbdf; --chip: #e6eaed;
+  --long: #a5dcb6; --short: #f2b0aa; --mixed: #dfe4e7; --band-ink: #12171c; --band-grid: rgba(18,23,28,.13); --line: #12171c; --halo: rgba(255,255,255,.75);
+  --up: #0b6b36; --down: #b3261e; --live: #16803f; --long-vote: #2f9a58; --short-vote: #d2483e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101418; --ink: #eef2f4; --muted: #9aa6af; --hair: #2a323a; --chip: #20272e;
+    --long: #14583a; --short: #7a2522; --mixed: #2a323a; --band-ink: #f3f6f7; --band-grid: rgba(255,255,255,.14); --line: #ffffff; --halo: rgba(0,0,0,.5);
+    --up: #62cf8d; --down: #ff8f86; --live: #4cc97c; --long-vote: #3fb46c; --short-vote: #e2645a; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 1rem/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main {
+  max-width: 860px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-top: calc(18px + env(safe-area-inset-top, 0px)); padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+}
+h1 { margin: 0; font-size: 1.4rem; line-height: 1.25; font-weight: 650; letter-spacing: -.01em; text-wrap: balance; }
+.why { margin: 4px 0 0; color: var(--muted); max-width: 46ch; }
+.quote { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 16px 0 12px; }
+.price { flex-basis: 100%; font-size: clamp(2.5rem, 12vw, 3.4rem); line-height: 1; font-weight: 680; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.day { font-weight: 600; font-variant-numeric: tabular-nums; }
+.up { color: var(--up); } .down { color: var(--down); }
+.feed { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .875rem; }
+.feed i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.feed.on i { background: var(--live); }
+#chart { position: relative; height: clamp(290px, 47vh, 480px); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+#chart.lean { height: calc(clamp(290px, 47vh, 480px) + 118px); }
+#next { margin: 0 0 20px; }
+#next h2 { margin: 0 0 2px; font-size: 1.05rem; font-weight: 650; }
+#next .big { margin: 0; font-size: 1.9rem; line-height: 1.15; font-weight: 680; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+#next .big small { font-size: 1rem; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+#next p { margin: 6px 0 0; max-width: 52ch; }
+#next .soft { color: var(--muted); font-size: .9rem; }
+.votes { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 2px; margin: 12px 0 4px; }
+.votes i { height: 26px; border-radius: 3px; background: var(--hair); }
+.votes i.l { background: var(--long-vote); } .votes i.s { background: var(--short-vote); }
+.votes i.t { margin-left: 4px; background: transparent; border: 2px dashed var(--muted); }
+.votes i.t.l { border-color: var(--long-vote); } .votes i.t.s { border-color: var(--short-vote); }
+.vaxis { display: flex; justify-content: space-between; color: var(--muted); font-size: .8rem; }
+.key { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; }
+.key i { width: 10px; height: 10px; border-radius: 2px; } .key .l { background: var(--long-vote); } .key .s { background: var(--short-vote); }
+#chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+svg text { font: 500 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--muted); font-variant-numeric: tabular-nums; }
+svg .name { font-weight: 700; font-size: 13px; fill: var(--band-ink); }
+svg .from { fill: var(--band-ink); }
+svg .panel { font-weight: 600; fill: var(--ink); }
+svg .zone { font-size: 10.5px; font-weight: 600; fill: var(--band-ink); stroke: var(--halo); stroke-width: 3px; paint-order: stroke; }
+.pulse { fill: var(--line); opacity: .35; transform-box: fill-box; transform-origin: center; animation: pulse 2s ease-out infinite; }
+@keyframes pulse { from { transform: scale(.6); opacity: .45; } to { transform: scale(2.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; opacity: 0; } }
+#tip, #tip2 {
+  position: absolute; top: 6px; left: 0; padding: 6px 10px; border-radius: 8px; background: var(--ink); color: var(--bg);
+  font-size: .875rem; line-height: 1.3; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums;
+}
+#tip b, #tip2 b { display: block; font-size: 1rem; }
+#daily { margin: 0 0 20px; }
+#daily h2 { margin: 0 0 2px; font-size: 1.05rem; font-weight: 650; }
+#daily p { margin: 0 0 10px; max-width: 58ch; color: var(--muted); font-size: .9rem; }
+#chart2 { position: relative; height: clamp(220px, 34vh, 380px); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+#chart2 svg { display: block; width: 100%; height: 100%; overflow: visible; }
+[hidden] { display: none !important; }
+#lock { max-width: 360px; margin: 0 auto; padding: calc(22vh + env(safe-area-inset-top, 0px)) 20px 24px; }
+#lock label { display: block; margin: 0 0 8px; font-size: 1.4rem; font-weight: 650; letter-spacing: -.01em; }
+#lock .field { display: flex; border: 1px solid var(--muted); border-radius: 12px; overflow: hidden; }
+#lock .field:focus-within { outline: 2px solid var(--ink); outline-offset: 1px; }
+#lock input { flex: 1; min-width: 0; min-height: 52px; padding: 0 14px; border: 0; outline: 0; background: transparent; color: var(--ink); font: 400 1.15rem system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#lock button { min-height: 52px; border: 0; cursor: pointer; font: 600 1rem system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#show { padding: 0 16px; background: transparent; color: var(--muted); }
+#go { width: 100%; margin-top: 12px; border-radius: 12px; background: var(--ink); color: var(--bg); }
+#go:disabled { opacity: .6; } #go:focus-visible, #show:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+#oops { margin: 12px 0 0; color: var(--down); }
+.ranges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 12px 0 18px; padding: 4px; border-radius: 12px; background: var(--chip); }
+.ranges button {
+  min-height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--muted);
+  font: 600 .95rem system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; cursor: pointer;
+}
+.ranges button[aria-pressed="true"] { background: var(--bg); color: var(--ink); }
+.ranges button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+footer { border-top: 1px solid var(--hair); padding-top: 12px; color: var(--muted); font-size: .875rem; }
+footer p { margin: 0 0 6px; max-width: 62ch; }
+footer .late { color: var(--down); font-weight: 600; }
+</style>
+</head>
+<body>
+<form id="lock" hidden>
+  <label for="pw">Password</label>
+  <div class="field"><input id="pw" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="button" id="show">Show</button></div>
+  <button id="go">Open</button>
+  <p id="oops" role="alert" hidden></p>
+</form>
+<main hidden>
+  <h1 id="state">Loading…</h1>
+  <p class="why" id="why">&nbsp;</p>
+  <div class="quote">
+    <span class="price" id="price">–</span>
+    <span class="day" id="day"></span>
+    <span class="feed" id="feed"><i></i><span id="feedtext">Connecting</span></span>
+  </div>
+  <div id="chart"><div id="tip" hidden></div></div>
+  <div class="ranges" role="group" aria-label="Time range">
+    <button type="button" data-r="day" aria-pressed="false">1 day</button>
+    <button type="button" data-r="month" aria-pressed="false">1 month</button>
+    <button type="button" data-r="all" aria-pressed="true">Since June</button>
+  </div>
+  <section id="daily" hidden>
+    <h2>Each day's vote, unlatched</h2>
+    <p>Every day gets its own colour from that day's vote: green when it was long, red when it was short. The chart above only switches when enough of the last 30 votes agree.</p>
+    <div id="chart2"><div id="tip2" hidden></div></div>
+  </section>
+  <section id="next" hidden>
+    <h2 id="n-head">How close to a switch</h2>
+    <p class="big" id="n-big"></p>
+    <p class="soft" id="n-rule"></p>
+    <div class="votes" id="votes" role="img"></div>
+    <div class="vaxis"><span>30 days ago</span><span>today · next</span></div>
+    <p class="soft"><span class="key"><i class="l"></i>long vote</span><span class="key"><i class="s"></i>short vote</span></p>
+    <p id="n-earliest"></p>
+    <p id="n-tonight"></p>
+  </section>
+  <footer>
+    <p id="checked"></p>
+    <p>This is an experiment, not advice on what to buy or sell.</p>
+  </footer>
+  <noscript>This page needs JavaScript to show the live price.</noscript>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const START = Date.parse("2026-06-19T00:00:00Z"), H = 3600e3, D = 24 * H;
+const BN = "https://data-api.binance.vision/api/v3/", CB = "https://api.exchange.coinbase.com/products/";
+const RANGES = {
+  day:   { span: () => D,                  bn: ["5m", 289],  cb: 300,   fresh: 5 * 60e3 },
+  month: { span: () => 30 * D,             bn: ["4h", 181],  cb: 21600, fresh: 30 * 60e3 },
+  all:   { span: () => Date.now() - START, bn: ["1d", 1000], cb: 86400, fresh: 60 * 60e3 },
+  six:   { span: () => Date.now() - START, bn: ["6h", 1000], cb: 21600 },
+};
+const SIDE = {
+  long:  { name: "LONG",  say: "Long",  why: "It gains when BTC rises." },
+  short: { name: "SHORT", say: "Short", why: "It gains when BTC falls." },
+  mixed: { name: "MIXED", say: "Mixed", why: "It has no strong view right now." },
+};
+let key = null, bands = null, lean = null, range = "all", series = {}, price = null, open24 = null, lastTick = 0, flipPrice = null, scrub = null;
+
+const usd = v => "$" + Math.round(v).toLocaleString("en-US");
+const pct = v => Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0) + "%";
+const utcDay = (t, o) => new Date(t).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", ...o });
+async function json(url) {
+  const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+/* ---- price history: Binance first, Coinbase if it is blocked or down */
+async function history(r, coin = "BTC") {
+  const R = RANGES[r], from = Date.now() - R.span();
+  try {
+    const q = await json(`${BN}klines?symbol=${coin}USDT&interval=${R.bn[0]}&startTime=${Math.floor(from)}&limit=${R.bn[1]}`);
+    return q.map(k => [Math.min(k[6], Date.now()), +k[4]]);
+  } catch (e) {
+    const q = await json(`${CB}${coin}-USD/candles?granularity=${R.cb}&start=${new Date(Math.max(from, Date.now() - 299 * R.cb * 1000)).toISOString()}&end=${new Date().toISOString()}`);
+    return q.map(k => [Math.min((k[0] + R.cb) * 1000, Date.now()), +k[4]]).sort((a, b) => a[0] - b[0]);
+  }
+}
+async function load(r) {
+  if (series[r] && Date.now() - series[r].at < RANGES[r].fresh) return;
+  try { series[r] = { at: Date.now(), pts: await history(r) }; } catch (e) { /* keep the old line; the next round tries again */ }
+  if (r === range) draw();
+}
+
+/* ---- the password: it turns into a key, and the key opens data.json (AES-GCM) */
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), sealed = () => json("data.json?t=" + Date.now());
+async function derive(pw, d) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: bytes(d.salt), iterations: d.n }, k, 256));
+}
+async function unseal(raw, d) {
+  const k = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(d.iv) }, k, bytes(d.data))));
+}
+const keep = { get: () => { try { return localStorage.getItem("bigwf"); } catch (e) { return null; } },
+  set: v => { try { v ? localStorage.setItem("bigwf", v) : localStorage.removeItem("bigwf"); } catch (e) {} } };
+
+/* ---- what the key opens, written once a day by the Mac */
+async function loadBands() {
+  let d = null; try { d = await sealed(); } catch (e) { /* offline: keep what we have */ }
+  let b = null; if (d) try { b = await unseal(key, d); } catch (e) { keep.set(null); location.reload(); return; }       // the password was changed
+  if (b) try {
+    b.switches = b.switches.map(s => ({ t: Date.parse(s.t), side: SIDE[s.side] ? s.side : "mixed" })).sort((x, y) => x.t - y.t);
+    const was = bands && bands.switches.length; bands = b; lean = parseLean(b.lean);
+    if (was !== b.switches.length) flipPrice = null;
+    if (!flipPrice) {
+      const t = b.switches[b.switches.length - 1].t;
+      try { flipPrice = +(await json(`${BN}klines?symbol=BTCUSDT&interval=1h&startTime=${t - t % H}&limit=1`))[0][1]; } catch (e) { flipPrice = null; }
+    }
+  } catch (e) { /* keep what we have */ }
+  card(); words(); draw();
+}
+
+/* ---- how close to a switch: one vote a day (long or short); bigwf switches when enough of the last 30 agree.
+   lean.votes = one character per day from lean.start (+ long, - short, 0 none); the day's vote is cast at 00:00 UTC and counted at about 01:00 UTC. */
+function parseLean(L) {
+  if (!L || typeof L.votes !== "string" || !L.start) return null;
+  const v = [...L.votes].map(c => c === "+" ? 1 : c === "-" ? -1 : 0), n = L.n || 30, th = L.th || .66, start = Date.parse(L.start + "T00:00:00Z");
+  if (!(start > 0) || v.length < n) return null;
+  const sums = [], longs = [];
+  v.forEach((_, k) => { const w = k + 1 < n ? null : v.slice(k + 1 - n, k + 1); sums.push(w && w.reduce((a, b) => a + b, 0)); longs.push(w && w.filter(q => q > 0).length); });
+  const nx = L.next && (L.next.side === 1 || L.next.side === -1) ? { at: Date.parse(L.next.at), side: L.next.side, final: !!L.next.final } : null;
+  return { v, n, th, start, sums, longs, S: Math.ceil(th * n - 1e-9), next: nx };
+}
+const leanAt = t => { if (!lean) return null; const k = Math.floor((t - lean.start - H) / D); return k >= lean.n - 1 && k < lean.v.length ? k : k >= lean.v.length ? lean.v.length - 1 : null; };
+const hm = t => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+function card() {
+  const box = $("next");
+  if (!lean || !bands) { box.hidden = true; $("chart").classList.remove("lean"); return; }
+  const { v, n, S } = lean, last = v.length - 1, win = v.slice(-n), cnt = d => win.filter(q => q === d).length, Z = cnt(0);
+  const cur = bands.switches[bands.switches.length - 1].side, dirs = cur === "short" ? [1] : cur === "long" ? [-1] : [1, -1];
+  const soon = d => { const a = v.slice(); for (let j = 1; j <= n + 1; j++) { a.push(d); if (d * a.slice(-n).reduce((p, q) => p + q, 0) >= S) return j; } return n + 1; };
+  const { d, j } = dirs.map(d => ({ d, j: soon(d) })).sort((a, b) => a.j - b.j)[0], word = d > 0 ? "long" : "short";
+  const need = Math.ceil((S + n - Z) / 2), have = cnt(d);
+  $("n-head").textContent = `How close to a switch to ${word}`;
+  $("n-big").replaceChildren(String(have), Object.assign(document.createElement("small"), { textContent: ` of the ${need} ${word} votes needed` }));
+  $("n-rule").textContent = `bigwf counts the last ${n} daily votes and switches to ${word} when ${need} of them are ${word}.` + (Z ? ` ${Z} of these days had no vote.` : "");
+  const nx = lean.next, cells = win.map(q => `<i class="${q > 0 ? "l" : q < 0 ? "s" : ""}"></i>`).join("") + `<i class="t ${nx ? (nx.side > 0 ? "l" : "s") : ""}"></i>`;
+  $("votes").innerHTML = cells;
+  $("votes").setAttribute("aria-label", `The last ${n} votes, oldest first: ${cnt(1)} long and ${cnt(-1)} short` + (nx ? `; the next vote is leaning ${nx.side > 0 ? "long" : "short"}.` : "."));
+  const e = $("n-earliest"); e.replaceChildren();
+  if (have >= need) e.textContent = `There are enough ${word} votes: it switches at the next daily check.`;
+  else e.append("Earliest possible switch: ", Object.assign(document.createElement("b"), { textContent: utcDay(lean.start + (last + j) * D + H) }), `, and only if every vote from the next one on is ${word}.`);
+  const tn = $("n-tonight"), due = lean.start + (last + 1) * D;
+  if (!nx) { tn.textContent = `A vote is cast every day at ${hm(due)} your time.`; return show(); }
+  const nw = nx.side > 0 ? "long" : "short", after = have + (nx.side === d) - (win[0] === d);
+  tn.textContent = (nx.final ? `The next vote is ${nw}; it counts at about ${hm(due + H)}.` : `The next vote is leaning ${nw} so far (as of ${hm(nx.at)}); it is cast at ${hm(due)} your time.`) +
+    (after !== have ? ` That would make it ${after} of ${need}.` : ` It replaces a ${win[0] > 0 ? "long" : win[0] < 0 ? "short" : "missing"} vote, so the count stays at ${have}.`);
+  show();
+  function show() { box.hidden = false; $("chart").classList.add("lean"); }
+}
+
+/* ---- the live price: a stream, and a plain request whenever the stream is quiet */
+let ws = null, wsAt = 0;
+function tick(p, o) {
+  if (!(p > 0)) return;
+  price = p; if (o > 0) open24 = o; lastTick = Date.now(); words(); draw();
+}
+function connect() {
+  if (ws || document.hidden) return;
+  try { ws = new WebSocket("wss://data-stream.binance.vision/ws/btcusdt@miniTicker"); } catch (e) { return; }
+  const me = ws; wsAt = Date.now();
+  me.onmessage = m => { try { const q = JSON.parse(m.data); tick(+q.c, +q.o); } catch (e) {} };
+  me.onclose = me.onerror = () => { if (ws === me) ws = null; };
+}
+async function poll() {
+  if (document.hidden || Date.now() - lastTick < 6000) return;
+  if (ws && Date.now() - Math.max(lastTick, wsAt) > 15000) { const old = ws; ws = null; old.close(); }
+  connect();
+  try { const q = await json(BN + "ticker/24hr?symbol=BTCUSDT"); tick(+q.lastPrice, +q.openPrice); }
+  catch (e) { try { const q = await json(CB + "BTC-USD/stats"); tick(+q.last, +q.open); } catch (e2) { words(); } }
+}
+
+/* ---- the words */
+function words() {
+  if (price) {
+    $("price").textContent = usd(price);
+    if (open24) {
+      const c = (price / open24 - 1) * 100;
+      $("day").textContent = `${c < 0 ? "▼" : "▲"} ${pct(c)} in 24 hours`; $("day").className = "day " + (c < 0 ? "down" : "up");
+    }
+  }
+  const on = lastTick && Date.now() - lastTick < 15000;
+  $("feed").className = "feed" + (on ? " on" : ""); $("feedtext").textContent = on ? "Live" : lastTick ? "Reconnecting" : "Connecting";
+  if (!bands) { $("state").textContent = "bigwf and BTC"; return; }
+  const s = bands.switches[bands.switches.length - 1], k = SIDE[s.side];
+  $("state").textContent = `bigwf: ${k.say.toLowerCase()} since ${utcDay(s.t)}`;
+  const c = price && flipPrice ? (price / flipPrice - 1) * 100 : null;
+  $("why").textContent = k.why + (c === null ? "" : ` BTC is ${c < 0 ? "down" : "up"} ${pct(c)} since then.`);
+  const at = Date.parse(bands.checked), late = Date.now() - at > 36 * H;
+  $("checked").textContent = (late ? "Long or short may be out of date. Last checked " : "Long or short last checked ") +
+    new Date(at).toLocaleString("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) + ".";
+  $("checked").className = late ? "late" : "";
+  document.title = price ? `${usd(price)} · bigwf ${k.say.toLowerCase()}` : "bigwf and BTC";
+}
+
+/* ---- the chart */
+function niceStep(span, n) { const p = 10 ** Math.floor(Math.log10(span / n)), m = span / n / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
+function geometry(el) {
+  const box = (el || $("chart")).getBoundingClientRect(), now = Date.now(), t0 = range === "all" ? START : now - RANGES[range].span();
+  const pts = ((series[range] || {}).pts || []).filter(p => p[0] >= t0 && p[0] < now - 1000);
+  if (price) pts.push([now, price]);
+  return { w: box.width, h: box.height, now, t0, pts, left: 0, right: 46, top: 0, bottom: 24 };
+}
+function draw() {
+  const g = geometry(); if (g.w < 50) return;
+  const LH = lean ? 86 : 0, GAP = lean ? 30 : 0;                                // the lower panel: long votes in the last 30 days
+  const x1 = g.w - g.right, y1 = g.h - g.bottom - LH - GAP, ly1 = y1 + GAP + LH, x = t => g.left + (t - g.t0) / (g.now - g.t0) * (x1 - g.left);
+  let out = "";
+  const sw = bands ? bands.switches : [], segs = [{ t: START, side: "mixed" }, ...sw];
+  segs.forEach((s, i) => {
+    const a = Math.max(s.t, g.t0), b = i + 1 < segs.length ? segs[i + 1].t : g.now; if (b <= a) return;
+    const xa = x(a), xb = x(b), w = Math.max(0, xb - xa - (b < g.now ? 2 : 0)), mid = xa + w / 2;
+    out += `<rect x="${xa}" y="0" width="${w}" height="${y1}" fill="var(--${s.side})"/>`;
+    if (w > 46) out += `<text class="name" x="${mid}" y="20" text-anchor="middle">${SIDE[s.side].name}</text>`;
+    if (w > 78 && i > 0) out += `<text class="from" x="${mid}" y="36" text-anchor="middle">from ${utcDay(s.t, { month: "short" })}</text>`;
+  });
+  if (g.pts.length > 1) {
+    const v = g.pts.map(p => p[1]), lo0 = Math.min(...v), hi0 = Math.max(...v), pad = (hi0 - lo0) * .06 || 1, lo = lo0 - pad, hi = hi0 + pad;
+    const yTop = 50, y = p => y1 - (p - lo) / (hi - lo) * (y1 - yTop), step = niceStep(hi - lo, 4);
+    for (let q = Math.ceil(lo / step) * step; q <= hi; q += step)
+      out += `<line x1="0" x2="${x1}" y1="${y(q)}" y2="${y(q)}" stroke="var(--band-grid)"/><text x="${x1 + 8}" y="${y(q) + 4}">${(q / 1000).toFixed(step < 1000 ? (step < 100 ? 2 : 1) : 0)}k</text>`;
+    const path = g.pts.map((p, i) => (i ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(p[1]).toFixed(1)).join("");
+    out += `<path d="${path}" fill="none" stroke="var(--halo)" stroke-width="5" stroke-linejoin="round"/><path d="${path}" fill="none" stroke="var(--line)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const e = g.pts[g.pts.length - 1]; out += `<circle class="pulse" cx="${x(e[0])}" cy="${y(e[1])}" r="5"/><circle cx="${x(e[0])}" cy="${y(e[1])}" r="4.5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`;
+    if (lean) {
+      const n = lean.n, ly0 = y1 + GAP, yl = c => ly1 - c / n * LH, up = (lean.S + n) / 2, dn = (n - lean.S) / 2, at = k => lean.start + k * D + H;
+      out += `<text class="panel" x="0" y="${ly0 - 10}">Long votes in the last ${n} days</text>`;
+      out += `<rect x="0" y="${yl(n)}" width="${x1}" height="${yl(up) - yl(n)}" fill="var(--long)"/><rect x="0" y="${yl(dn)}" width="${x1}" height="${yl(0) - yl(dn)}" fill="var(--short)"/>`;
+      out += `<line x1="0" x2="${x1}" y1="${yl(n / 2)}" y2="${yl(n / 2)}" stroke="var(--band-grid)"/><text x="${x1 + 8}" y="${yl(n / 2) + 4}">${n / 2}</text>`;
+      for (const [c, s] of [[up, "long"], [dn, "short"]])
+        out += `<line x1="0" x2="${x1}" y1="${yl(c)}" y2="${yl(c)}" stroke="var(--muted)" stroke-dasharray="4 3"/><text x="${x1 + 8}" y="${yl(c) + 4}">${c}</text>` +
+               `<text class="zone" x="6" y="${(s === "long" ? (yl(n) + yl(up)) / 2 : (yl(dn) + yl(0)) / 2) + 4}">switches to ${s}</text>`;
+      let lp = "";
+      for (let k = n - 1; k < lean.v.length; k++) {
+        const a = at(k), b = k + 1 < lean.v.length ? at(k + 1) : g.now; if (b <= g.t0 || a >= g.now) continue;
+        const yy = yl((n + lean.sums[k]) / 2).toFixed(1);
+        lp += (lp ? `V${yy}` : `M${x(Math.max(a, g.t0)).toFixed(1)} ${yy}`) + `H${x(Math.min(b, g.now)).toFixed(1)}`;
+      }
+      if (lp) {
+        const ye = yl((n + lean.sums[lean.v.length - 1]) / 2);
+        out += `<path d="${lp}" fill="none" stroke="var(--halo)" stroke-width="5" stroke-linejoin="round"/><path d="${lp}" fill="none" stroke="var(--line)" stroke-width="2" stroke-linejoin="round"/>` +
+               `<circle cx="${x(g.now)}" cy="${ye}" r="4.5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`;
+      }
+    }
+    if (scrub !== null) {
+      const t = g.t0 + (Math.min(Math.max(scrub, 0), x1) - g.left) / (x1 - g.left) * (g.now - g.t0);
+      const p = g.pts.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a), px = x(p[0]), side = segs.filter(s => s.t <= p[0]).pop(), lk = leanAt(p[0]);
+      out += `<line x1="${px}" x2="${px}" y1="0" y2="${lean ? ly1 : y1}" stroke="var(--line)" stroke-width="1"/><circle cx="${px}" cy="${y(p[1])}" r="5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`;
+      const tip = $("tip"); tip.hidden = false; tip.replaceChildren(Object.assign(document.createElement("b"), { textContent: usd(p[1]) }),
+        new Date(p[0]).toLocaleString("en-GB", range === "all" ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + (bands && side ? " · " + SIDE[side.side].say.toLowerCase() : "") +
+        (lk !== null ? ` · ${lean.longs[lk]}/${lean.n} long votes` : ""));
+      tip.style.left = Math.min(Math.max(px - tip.offsetWidth / 2, 0), g.w - tip.offsetWidth) + "px";
+    } else $("tip").hidden = true;
+  } else out += `<text x="${x1 / 2}" y="${y1 / 2}" text-anchor="middle">Loading the price…</text>`;
+  const lab = (t, s) => { const q = x(t); if (q > 14 && q < x1 - 14) out += `<text x="${q}" y="${g.h - 5}" text-anchor="middle">${s}</text>`; };
+  if (range === "all") for (let d = new Date(g.t0), m = d.getUTCMonth() + 1; ; m++) { const t = Date.UTC(d.getUTCFullYear(), m, 1); if (t > g.now) break; lab(t, new Date(t).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" })); }
+  else if (range === "month") for (let k = 4; k >= 0; k--) { const t = new Date(g.now - k * 7 * D); t.setHours(0, 0, 0, 0); lab(+t, t.toLocaleDateString("en-GB", { day: "numeric", month: "short" })); }
+  else { const t = new Date(g.t0); t.setMinutes(0, 0, 0); for (let k = 1; k <= 25; k++) { const q = new Date(+t + k * H); if (q.getHours() % 6 === 0) lab(+q, q.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })); } }
+  let svg = $("chart").querySelector("svg");
+  if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("role", "img"); $("chart").prepend(svg); }
+  svg.setAttribute("viewBox", `0 0 ${g.w} ${g.h}`); svg.setAttribute("aria-label", "BTC price over green bands when bigwf was long and red bands when it was short. " + $("state").textContent + "." +
+    (lean ? ` Below: how many of the last ${lean.n} daily votes were long; it switches to long at ${(lean.S + lean.n) / 2} and to short at ${(lean.n - lean.S) / 2}.` : ""));
+  svg.innerHTML = out;
+  drawDaily();
+}
+
+/* ---- 12-09: the same daily votes, unlatched -- each day's own vote as its hue (green long, red short), runs of one vote merged; a day's vote counts from 01:00 UTC */
+let scrub2 = null;
+function drawDaily() {
+  const sec = $("daily"), C = $("chart2");
+  if (!lean) { sec.hidden = true; return; }
+  sec.hidden = false;
+  const g = geometry(C); if (g.w < 50) return;
+  const x1 = g.w - g.right, y1 = g.h - g.bottom, x = t => g.left + (t - g.t0) / (g.now - g.t0) * (x1 - g.left), at = k => lean.start + k * D + H, L = lean.v.length;
+  const runs = [];
+  lean.v.forEach((q, k) => {
+    const a = at(k), b = k + 1 < L ? at(k + 1) : g.now; if (b <= g.t0 || a >= g.now) return;
+    const r = runs[runs.length - 1]; if (r && r.q === q && r.b === a) { r.b = b; r.n++; } else runs.push({ q, a, b, n: 1 });
+  });
+  let out = "";
+  for (const r of runs) {
+    const xa = x(Math.max(r.a, g.t0)), xb = x(Math.min(r.b, g.now)), w = Math.max(0, xb - xa - (r.b < g.now ? 1 : 0)), mid = xa + w / 2, s = r.q > 0 ? "long" : r.q < 0 ? "short" : "mixed";
+    out += `<rect x="${xa.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${y1}" fill="var(--${s})"/>`;
+    if (w > 46 && r.q) out += `<text class="name" x="${mid}" y="20" text-anchor="middle">${SIDE[s].name}</text>`;
+    if (w > 58 && r.q) out += `<text class="from" x="${mid}" y="36" text-anchor="middle">${r.n} day${r.n > 1 ? "s" : ""}</text>`;
+  }
+  if (g.pts.length > 1) {
+    const v = g.pts.map(p => p[1]), lo0 = Math.min(...v), hi0 = Math.max(...v), pad = (hi0 - lo0) * .06 || 1, lo = lo0 - pad, hi = hi0 + pad;
+    const yTop = 50, y = p => y1 - (p - lo) / (hi - lo) * (y1 - yTop), step = niceStep(hi - lo, 4);
+    for (let q = Math.ceil(lo / step) * step; q <= hi; q += step)
+      out += `<line x1="0" x2="${x1}" y1="${y(q)}" y2="${y(q)}" stroke="var(--band-grid)"/><text x="${x1 + 8}" y="${y(q) + 4}">${(q / 1000).toFixed(step < 1000 ? (step < 100 ? 2 : 1) : 0)}k</text>`;
+    const path = g.pts.map((p, i) => (i ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(p[1]).toFixed(1)).join("");
+    out += `<path d="${path}" fill="none" stroke="var(--halo)" stroke-width="5" stroke-linejoin="round"/><path d="${path}" fill="none" stroke="var(--line)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const e = g.pts[g.pts.length - 1]; out += `<circle cx="${x(e[0])}" cy="${y(e[1])}" r="4.5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`;
+    if (scrub2 !== null) {
+      const t = g.t0 + (Math.min(Math.max(scrub2, 0), x1) - g.left) / (x1 - g.left) * (g.now - g.t0);
+      const p = g.pts.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a), px = x(p[0]), k = Math.min(Math.max(Math.floor((p[0] - lean.start - H) / D), 0), L - 1), q = lean.v[k];
+      out += `<line x1="${px}" x2="${px}" y1="0" y2="${y1}" stroke="var(--line)" stroke-width="1"/><circle cx="${px}" cy="${y(p[1])}" r="5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`;
+      const tip = $("tip2"); tip.hidden = false; tip.replaceChildren(Object.assign(document.createElement("b"), { textContent: usd(p[1]) }),
+        new Date(p[0]).toLocaleString("en-GB", range === "all" ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) +
+        ` · that day's vote ${q > 0 ? "long" : q < 0 ? "short" : "none"}`);
+      tip.style.left = Math.min(Math.max(px - tip.offsetWidth / 2, 0), g.w - tip.offsetWidth) + "px";
+    } else $("tip2").hidden = true;
+  } else out += `<text x="${x1 / 2}" y="${y1 / 2}" text-anchor="middle">Loading the price…</text>`;
+  const lab = (t, s) => { const q = x(t); if (q > 14 && q < x1 - 14) out += `<text x="${q}" y="${g.h - 5}" text-anchor="middle">${s}</text>`; };
+  if (range === "all") for (let d = new Date(g.t0), m = d.getUTCMonth() + 1; ; m++) { const t = Date.UTC(d.getUTCFullYear(), m, 1); if (t > g.now) break; lab(t, new Date(t).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" })); }
+  else if (range === "month") for (let k = 4; k >= 0; k--) { const t = new Date(g.now - k * 7 * D); t.setHours(0, 0, 0, 0); lab(+t, t.toLocaleDateString("en-GB", { day: "numeric", month: "short" })); }
+  else { const t = new Date(g.t0); t.setMinutes(0, 0, 0); for (let k = 1; k <= 25; k++) { const q = new Date(+t + k * H); if (q.getHours() % 6 === 0) lab(+q, q.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })); } }
+  let svg = C.querySelector("svg");
+  if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("role", "img"); C.prepend(svg); }
+  const last = runs[runs.length - 1];
+  svg.setAttribute("viewBox", `0 0 ${g.w} ${g.h}`); svg.setAttribute("aria-label", "BTC price over each day's own vote: green days voted long, red days voted short." +
+    (last && last.q ? ` The last ${last.n} day${last.n > 1 ? "s" : ""} voted ${last.q > 0 ? "long" : "short"}.` : ""));
+  svg.innerHTML = out;
+}
+
+/* ---- touch and mouse */
+function start() {
+  $("lock").hidden = true; document.querySelector("main").hidden = false;
+  const C = $("chart"), move = e => { scrub = e.clientX - C.getBoundingClientRect().left; draw(); }, leave = () => { scrub = null; draw(); };
+  C.addEventListener("pointerdown", move); C.addEventListener("pointermove", e => { if (e.pointerType === "mouse" || e.buttons) move(e); });
+  for (const n of ["pointerleave", "pointercancel"]) C.addEventListener(n, leave);
+  C.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") leave(); });
+  const C2 = $("chart2"), move2 = e => { scrub2 = e.clientX - C2.getBoundingClientRect().left; drawDaily(); }, leave2 = () => { scrub2 = null; drawDaily(); };
+  C2.addEventListener("pointerdown", move2); C2.addEventListener("pointermove", e => { if (e.pointerType === "mouse" || e.buttons) move2(e); });
+  for (const n of ["pointerleave", "pointercancel"]) C2.addEventListener(n, leave2);
+  C2.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") leave2(); });
+  for (const b of document.querySelectorAll(".ranges button")) b.addEventListener("click", () => {
+    range = b.dataset.r; scrub = null;
+    for (const o of document.querySelectorAll(".ranges button")) o.setAttribute("aria-pressed", String(o === b));
+    draw(); load(range);
+  });
+  addEventListener("resize", draw);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { if (ws) { const o = ws; ws = null; o.close(); } } else { connect(); poll(); load(range); loadBands(); } });
+  draw(); connect(); poll(); load("all"); loadBands();
+  setInterval(poll, 5000); setInterval(() => { load(range); words(); }, 60e3); setInterval(loadBands, 10 * 60e3);
+}
+
+/* ---- any other password: BTC run together with SOL, XRP and ETH, the days out of order.  Tap the title to go back. */
+async function muddle() {
+  $("lock").hidden = true; document.querySelector("main").hidden = false; document.title = "BTC $NaN";
+  const rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)], box = $("chart");
+  $("state").textContent = "BTC"; $("state").onclick = () => location.reload(); $("why").textContent = "undefined";
+  $("price").textContent = "$NaN"; $("day").textContent = "▲ NaN% in 24 hours"; $("day").className = "day up";
+  $("feedtext").textContent = "Reconnecting"; $("checked").textContent = "Last checked Invalid Date.";
+  const coins = (await Promise.all(["BTC", "SOL", "XRP", "ETH"].map(c => history("six", c).catch(() => null)))).filter(q => q && q.length > 8);
+  if (!coins.length) return;
+  const n = Math.min(...coins.map(q => q.length)), lows = coins.map(q => Math.min(...q.map(p => p[1]))), tops = coins.map(q => Math.max(...q.map(p => p[1])));
+  const at = (c, i) => (coins[c][i][1] - lows[c]) / (tops[c] - lows[c]), days = [];
+  for (let i = 0; i + 3 < n; i += 4) days.push({ t: coins[0][i][0], v: [0, 1, 2, 3].map(k => {
+    const u = (i + k) / 22, c = Math.floor(u) % coins.length, f = u % 1, w = f * f * (3 - 2 * f);
+    return at(c, i + k) * (1 - w) + at((c + 1) % coins.length, i + k) * w;
+  }) });
+  const mix = () => { for (let i = days.length - 1; i > 0; i--) { const j = rnd(i + 1); [days[i], days[j]] = [days[j], days[i]]; } };
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); box.prepend(svg);
+  let cut = .55;
+  const paint = () => {
+    const w = box.clientWidth, h = box.clientHeight, x1 = w - 46, y1 = h - 24, m = days.length * 4 - 1, v = days.flatMap(d => d.v);
+    const path = v.map((q, i) => (i ? "L" : "M") + (i / m * x1).toFixed(1) + " " + (y1 - 8 - q * (y1 - 24)).toFixed(1)).join(""), a = cut * x1, b = a + x1 * .17;
+    let out = `<defs><clipPath id="k"><path clip-rule="evenodd" d="M0 -60H${x1}V${h + 60}H0ZM${a} -60H${b}V${h + 60}H${a}Z"/></clipPath><clipPath id="t"><rect x="${a}" y="-60" width="${b - a}" height="${h + 60}"/></clipPath></defs>`;
+    ["NaN", "64k", "64k", "undef", "0.5k"].forEach((s, i) => { const y = 14 + i * (y1 - 20) / 4; out += `<line x1="0" x2="${x1}" y1="${y}" y2="${y}" stroke="var(--hair)"/><text x="${x1 + 8}" y="${y + 4}">${s}</text>`; });
+    out += `<path clip-path="url(#k)" d="${path}" fill="none" stroke="var(--line)" stroke-width="1.5"/><g clip-path="url(#t)"><path transform="translate(0 34)" d="${path}" fill="none" stroke="var(--line)" stroke-width="1.5"/></g>`;
+    for (let i = 0; i < 5; i++) out += `<text x="${(i + .45) * x1 / 5}" y="${h - 5}" text-anchor="middle">${i === 3 ? "Invalid" : utcDay(days[Math.floor((i + .4) * days.length / 5)].t, { month: "short" })}</text>`;
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.innerHTML = out;
+  };
+  mix(); paint(); addEventListener("resize", paint);
+  setInterval(() => {
+    for (let k = 0; k < 6; k++) { const i = rnd(days.length), j = rnd(days.length); [days[i], days[j]] = [days[j], days[i]]; }
+    cut = Math.random() * .8; const p = pick(pick(coins))[1]; $("price").textContent = pick(["$NaN", "$" + p, "$" + p.toFixed(6)]); paint();
+  }, 2500);
+  const bs = [...document.querySelectorAll(".ranges button")];
+  bs.forEach((b, i) => b.addEventListener("click", () => { bs.forEach((o, k) => o.setAttribute("aria-pressed", String(k === (i + 1) % 3))); mix(); paint(); }));
+}
+
+/* ---- the door: a phone that opened it once stays open */
+$("show").addEventListener("click", () => { const p = $("pw"), on = p.type === "password"; p.type = on ? "text" : "password"; $("show").textContent = on ? "Hide" : "Show"; p.focus(); });
+$("lock").addEventListener("submit", async e => {
+  e.preventDefault();
+  const pw = $("pw").value.normalize("NFC").toLowerCase().replace(/\s+/g, ""), go = $("go"); if (!pw) { $("pw").focus(); return; }
+  const say = m => { $("oops").textContent = m; $("oops").hidden = !m; go.disabled = false; go.textContent = "Open"; };
+  say(""); go.disabled = true; go.textContent = "Opening…"; $("pw").blur();
+  let d, raw;
+  try { d = await sealed(); } catch (e) { say("Can't connect. Check the internet and try again."); return; }
+  try { raw = await derive(pw, d); } catch (e) { say("This browser is too old to open the page. Try Safari or Chrome."); return; }
+  try { await unseal(raw, d); } catch (e) { $("pw").value = ""; muddle(); return; }
+  key = raw; keep.set(btoa(String.fromCharCode(...raw))); start();
+});
+const saved = keep.get();
+if (saved) { key = bytes(saved); start(); } else $("lock").hidden = false;
+</script>
+</body>
+</html>
