@@ -51,15 +51,18 @@ h1 { margin: 0; font-size: 1.4rem; line-height: 1.25; font-weight: 650; letter-s
 .feed.on i { background: var(--live); }
 #chart { position: relative; height: clamp(290px, 47vh, 480px); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 #chart.lean { height: calc(clamp(290px, 47vh, 480px) + 118px); }
+#chart.lean.two { height: calc(clamp(290px, 47vh, 480px) + 162px); }
 #next { margin: 0 0 20px; }
 #next h2 { margin: 0 0 2px; font-size: 1.05rem; font-weight: 650; }
 #next .big { margin: 0; font-size: 1.9rem; line-height: 1.15; font-weight: 680; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 #next .big small { font-size: 1rem; font-weight: 500; letter-spacing: 0; color: var(--muted); }
 #next p { margin: 6px 0 0; max-width: 52ch; }
 #next .soft { color: var(--muted); font-size: .9rem; }
-.votes { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 2px; margin: 12px 0 4px; }
+.votes { display: grid; grid-template-columns: repeat(var(--cells, 31), minmax(0, 1fr)); gap: 2px; margin: 12px 0 4px; }
 .votes i { height: 26px; border-radius: 3px; background: var(--hair); }
 .votes i.l { background: var(--long-vote); } .votes i.s { background: var(--short-vote); }
+.votes.many { gap: 1px; } .votes.many i { border-radius: 2px; }
+.votes.many i.t { grid-column: span 2; margin-left: 2px; }
 .votes i.t { margin-left: 4px; background: transparent; border: 2px dashed var(--muted); }
 .votes i.t.l { border-color: var(--long-vote); } .votes i.t.s { border-color: var(--short-vote); }
 .vaxis { display: flex; justify-content: space-between; color: var(--muted); font-size: .8rem; }
@@ -79,6 +82,11 @@ svg .zone { font-size: 10.5px; font-weight: 600; fill: var(--band-ink); stroke: 
   font-size: .875rem; line-height: 1.3; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums;
 }
 #tip b, #tip2 b { display: block; font-size: 1rem; }
+#since { margin: -4px 0 18px; max-width: 58ch; color: var(--muted); font-size: .9rem; }
+#hand { margin: 0 0 20px; }
+#hand h2 { margin: 0 0 2px; font-size: 1.05rem; font-weight: 650; }
+#hand p { margin: 6px 0 0; max-width: 58ch; }
+#tip span { display: block; }
 #daily { margin: 0 0 20px; }
 #daily h2 { margin: 0 0 2px; font-size: 1.05rem; font-weight: 650; }
 #daily p { margin: 0 0 10px; max-width: 58ch; color: var(--muted); font-size: .9rem; }
@@ -128,9 +136,15 @@ footer .late { color: var(--down); font-weight: 600; }
     <button type="button" data-r="month" aria-pressed="false">1 month</button>
     <button type="button" data-r="all" aria-pressed="true">Since June</button>
   </div>
+  <p class="soft" id="since" hidden></p>
+  <section id="hand" hidden>
+    <h2 id="h-head"></h2>
+    <p id="h-what"></p>
+    <p id="h-old"></p>
+  </section>
   <section id="daily" hidden>
     <h2>Each day's vote, unlatched</h2>
-    <p>Every day gets its own colour from that day's vote: green when it was long, red when it was short. The chart above only switches when enough of the last 30 votes agree.</p>
+    <p id="d-say"></p>
     <div id="chart2"><div id="tip2" hidden></div></div>
   </section>
   <section id="next" hidden>
@@ -138,7 +152,7 @@ footer .late { color: var(--down); font-weight: 600; }
     <p class="big" id="n-big"></p>
     <p class="soft" id="n-rule"></p>
     <div class="votes" id="votes" role="img"></div>
-    <div class="vaxis"><span>30 days ago</span><span>today · next</span></div>
+    <div class="vaxis"><span id="n-ago"></span><span>today · next</span></div>
     <p class="soft"><span class="key"><i class="l"></i>long vote</span><span class="key"><i class="s"></i>short vote</span></p>
     <p id="n-earliest"></p>
     <p id="n-tonight"></p>
@@ -165,7 +179,7 @@ const SIDE = {
   short: { name: "SHORT", say: "Short", why: "It gains when BTC falls." },
   mixed: { name: "MIXED", say: "Mixed", why: "It has no strong view right now." },
 };
-let key = null, bands = null, lean = null, range = "all", series = {}, price = null, open24 = null, lastTick = 0, flipPrice = null, scrub = null;
+let key = null, bands = null, lean = null, old = null, hand = null, range = "all", series = {}, price = null, open24 = null, lastTick = 0, flipPrice = null, scrub = null;
 
 const usd = v => "$" + Math.round(v).toLocaleString("en-US");
 const pct = v => Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0) + "%";
@@ -211,18 +225,22 @@ async function loadBands() {
   let d = null; try { d = await sealed(); } catch (e) { /* offline: keep what we have */ }
   let b = null; if (d) try { b = await unseal(key, d); } catch (e) { keep.set(null); location.reload(); return; }       // the password was changed
   if (b) try {
-    b.switches = b.switches.map(s => ({ t: Date.parse(s.t), side: SIDE[s.side] ? s.side : "mixed" })).sort((x, y) => x.t - y.t);
-    const was = bands && bands.switches.length; bands = b; lean = parseLean(b.lean);
-    if (was !== b.switches.length) flipPrice = null;
+    const sides = q => q.map(s => ({ t: Date.parse(s.t), side: SIDE[s.side] ? s.side : "mixed" })).sort((x, y) => x.t - y.t);
+    b.switches = sides(b.switches);
+    const was = bands && bands.switches[bands.switches.length - 1].t; bands = b; lean = parseLean(b.lean);
+    old = lean && b.old && b.old.switches ? { sw: sides(b.old.switches), lean: parseLean(b.old.lean) } : null;
+    hand = b.hand ? { from: Date.parse(b.hand.frm), until: Date.parse(b.hand.until) } : null;
+    if (was !== b.switches[b.switches.length - 1].t) flipPrice = null;
     if (!flipPrice) {
       const t = b.switches[b.switches.length - 1].t;
       try { flipPrice = +(await json(`${BN}klines?symbol=BTCUSDT&interval=1h&startTime=${t - t % H}&limit=1`))[0][1]; } catch (e) { flipPrice = null; }
     }
   } catch (e) { /* keep what we have */ }
-  card(); words(); draw();
+  card(); changeover(); words(); draw();
 }
 
-/* ---- how close to a switch: one vote a day (long or short); bigwf switches when enough of the last 30 agree.
+/* ---- how close to a switch: one vote a day (long or short); bigwf switches when enough of the last lean.n agree.
+   With `hand` in the data, bands and lean are the new rule's, old is the rule before it, and until hand.until only the old rule starts bigwf.
    lean.votes = one character per day from lean.start (+ long, - short, 0 none); the day's vote is cast at 00:00 UTC and counted at about 01:00 UTC. */
 function parseLean(L) {
   if (!L || typeof L.votes !== "string" || !L.start) return null;
@@ -235,14 +253,33 @@ function parseLean(L) {
 }
 const leanAt = t => { if (!lean) return null; const k = Math.floor((t - lean.start - H) / D); return k >= lean.n - 1 && k < lean.v.length ? k : k >= lean.v.length ? lean.v.length - 1 : null; };
 const hm = t => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+/* how far a rule on side `cur` is from its other side: the votes it has, the votes it needs, and in how many days at the earliest */
+function ahead(L, cur) {
+  const { v, n, S } = L, win = v.slice(-n), cnt = d => win.filter(q => q === d).length, Z = cnt(0), dirs = cur === "short" ? [1] : cur === "long" ? [-1] : [1, -1];
+  const soon = d => { const a = v.slice(); for (let j = 1; j <= n + 1; j++) { a.push(d); if (d * a.slice(-n).reduce((p, q) => p + q, 0) >= S) return j; } return n + 1; };
+  const { d, j } = dirs.map(d => ({ d, j: soon(d) })).sort((a, b) => a.j - b.j)[0];
+  return { win, cnt, Z, d, j, word: d > 0 ? "long" : "short", need: Math.ceil((S + n - Z) / 2), have: cnt(d) };
+}
+/* the changeover: for a week only the old rule starts bigwf, which then takes the new rule's side */
+function changeover() {
+  $("since").hidden = !(hand && old); $("hand").hidden = !(hand && old && Date.now() < hand.until);
+  if (!hand || !old) return;
+  $("since").textContent = `bigwf has a new rule since ${utcDay(hand.from)}. The colours before that day show what the new rule would have done. bigwf followed the old rule then: the strip at the bottom of the chart.`;
+  const o = old.sw[old.sw.length - 1], end = utcDay(hand.until), p = $("h-old"), bold = t => Object.assign(document.createElement("b"), { textContent: t });
+  $("h-head").textContent = `Until ${end}, the old rule starts bigwf`;
+  $("h-what").textContent = `Until then bigwf only starts by itself when the old rule switches to long. It then takes the new rule's side. From ${end} on, it starts at the new rule's next switch to long.`;
+  if (o.side === "long" && o.t >= hand.from) { p.replaceChildren("The old rule switched to long on ", bold(utcDay(o.t)), "."); return; }
+  p.replaceChildren(`The old rule has been ${o.side} since ${utcDay(o.t)}.`);
+  if (!old.lean) return;
+  const L = old.lean, a = ahead(L, o.side);
+  if (a.have >= a.need) p.append(` It has enough ${a.word} votes: it switches at the next daily check.`);
+  else p.append(` It has ${a.have} of the ${a.need} ${a.word} votes it needs, so it can switch on `, bold(utcDay(L.start + (L.v.length - 1 + a.j) * D + H)), " at the earliest.");
+}
 function card() {
   const box = $("next");
-  if (!lean || !bands) { box.hidden = true; $("chart").classList.remove("lean"); return; }
-  const { v, n, S } = lean, last = v.length - 1, win = v.slice(-n), cnt = d => win.filter(q => q === d).length, Z = cnt(0);
-  const cur = bands.switches[bands.switches.length - 1].side, dirs = cur === "short" ? [1] : cur === "long" ? [-1] : [1, -1];
-  const soon = d => { const a = v.slice(); for (let j = 1; j <= n + 1; j++) { a.push(d); if (d * a.slice(-n).reduce((p, q) => p + q, 0) >= S) return j; } return n + 1; };
-  const { d, j } = dirs.map(d => ({ d, j: soon(d) })).sort((a, b) => a.j - b.j)[0], word = d > 0 ? "long" : "short";
-  const need = Math.ceil((S + n - Z) / 2), have = cnt(d);
+  if (!lean || !bands) { box.hidden = true; $("chart").classList.remove("lean", "two"); return; }
+  const { n } = lean, last = lean.v.length - 1, { win, cnt, Z, d, j, word, need, have } = ahead(lean, bands.switches[bands.switches.length - 1].side);
+  $("votes").style.setProperty("--cells", n > 31 ? n + 2 : n + 1); $("votes").classList.toggle("many", n > 31); $("n-ago").textContent = `${n} days ago`;
   $("n-head").textContent = `How close to a switch to ${word}`;
   $("n-big").replaceChildren(String(have), Object.assign(document.createElement("small"), { textContent: ` of the ${need} ${word} votes needed` }));
   $("n-rule").textContent = `bigwf counts the last ${n} daily votes and switches to ${word} when ${need} of them are ${word}.` + (Z ? ` ${Z} of these days had no vote.` : "");
@@ -258,7 +295,7 @@ function card() {
   tn.textContent = (nx.final ? `The next vote is ${nw}; it counts at about ${hm(due + H)}.` : `The next vote is leaning ${nw} so far (as of ${hm(nx.at)}); it is cast at ${hm(due)} your time.`) +
     (after !== have ? ` That would make it ${after} of ${need}.` : ` It replaces a ${win[0] > 0 ? "long" : win[0] < 0 ? "short" : "missing"} vote, so the count stays at ${have}.`);
   show();
-  function show() { box.hidden = false; $("chart").classList.add("lean"); }
+  function show() { box.hidden = false; $("chart").classList.add("lean"); $("chart").classList.toggle("two", !!old); }
 }
 
 /* ---- the live price: a stream, and a plain request whenever the stream is quiet */
@@ -315,8 +352,8 @@ function geometry(el) {
 }
 function draw() {
   const g = geometry(); if (g.w < 50) return;
-  const LH = lean ? 86 : 0, GAP = lean ? 30 : 0;                                // the lower panel: long votes in the last 30 days
-  const x1 = g.w - g.right, y1 = g.h - g.bottom - LH - GAP, ly1 = y1 + GAP + LH, x = t => g.left + (t - g.t0) / (g.now - g.t0) * (x1 - g.left);
+  const LH = lean ? 86 : 0, GAP = lean ? 30 : 0, OH = old ? 44 : 0;                               // the lower panel: long votes in the last lean.n days; OH = the old rule's strip
+  const x1 = g.w - g.right, y1 = g.h - g.bottom - LH - GAP - OH, ly1 = y1 + GAP + LH, x = t => g.left + (t - g.t0) / (g.now - g.t0) * (x1 - g.left);
   let out = "";
   const sw = bands ? bands.switches : [], segs = [{ t: START, side: "mixed" }, ...sw];
   segs.forEach((s, i) => {
@@ -338,7 +375,7 @@ function draw() {
       const n = lean.n, ly0 = y1 + GAP, yl = c => ly1 - c / n * LH, up = (lean.S + n) / 2, dn = (n - lean.S) / 2, at = k => lean.start + k * D + H;
       out += `<text class="panel" x="0" y="${ly0 - 10}">Long votes in the last ${n} days</text>`;
       out += `<rect x="0" y="${yl(n)}" width="${x1}" height="${yl(up) - yl(n)}" fill="var(--long)"/><rect x="0" y="${yl(dn)}" width="${x1}" height="${yl(0) - yl(dn)}" fill="var(--short)"/>`;
-      out += `<line x1="0" x2="${x1}" y1="${yl(n / 2)}" y2="${yl(n / 2)}" stroke="var(--band-grid)"/><text x="${x1 + 8}" y="${yl(n / 2) + 4}">${n / 2}</text>`;
+      out += `<line x1="0" x2="${x1}" y1="${yl(n / 2)}" y2="${yl(n / 2)}" stroke="var(--band-grid)"/>` + (n % 2 ? "" : `<text x="${x1 + 8}" y="${yl(n / 2) + 4}">${n / 2}</text>`);
       for (const [c, s] of [[up, "long"], [dn, "short"]])
         out += `<line x1="0" x2="${x1}" y1="${yl(c)}" y2="${yl(c)}" stroke="var(--muted)" stroke-dasharray="4 3"/><text x="${x1 + 8}" y="${yl(c) + 4}">${c}</text>` +
                `<text class="zone" x="6" y="${(s === "long" ? (yl(n) + yl(up)) / 2 : (yl(dn) + yl(0)) / 2) + 4}">switches to ${s}</text>`;
@@ -354,13 +391,23 @@ function draw() {
                `<circle cx="${x(g.now)}" cy="${ye}" r="4.5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`;
       }
     }
+    if (old) {
+      const oy = ly1 + OH - 18, os = [{ t: START, side: "mixed" }, ...old.sw];
+      out += `<text class="panel" x="0" y="${oy - 8}">The old rule</text>`;
+      os.forEach((s, i) => {
+        const a = Math.max(s.t, g.t0), b = i + 1 < os.length ? os[i + 1].t : g.now; if (b <= a) return;
+        const xa = x(a), w = Math.max(0, x(b) - xa - (b < g.now ? 2 : 0));
+        out += `<rect x="${xa}" y="${oy}" width="${w}" height="18" fill="var(--${s.side})"/>` + (w > 46 ? `<text class="zone" x="${xa + w / 2}" y="${oy + 13}" text-anchor="middle">${SIDE[s.side].name}</text>` : "");
+      });
+    }
+    if (hand && old && hand.from > g.t0) out += `<line x1="${x(hand.from)}" x2="${x(hand.from)}" y1="42" y2="${y1}" stroke="var(--band-ink)" stroke-dasharray="3 3"/><text class="from" x="${x(hand.from) - 5}" y="${y1 - 8}" text-anchor="end">new rule starts</text>`;
     if (scrub !== null) {
       const t = g.t0 + (Math.min(Math.max(scrub, 0), x1) - g.left) / (x1 - g.left) * (g.now - g.t0);
-      const p = g.pts.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a), px = x(p[0]), side = segs.filter(s => s.t <= p[0]).pop(), lk = leanAt(p[0]);
-      out += `<line x1="${px}" x2="${px}" y1="0" y2="${lean ? ly1 : y1}" stroke="var(--line)" stroke-width="1"/><circle cx="${px}" cy="${y(p[1])}" r="5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`;
+      const p = g.pts.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a), px = x(p[0]), side = segs.filter(s => s.t <= p[0]).pop(), lk = leanAt(p[0]), was = old && old.sw.filter(s => s.t <= p[0]).pop();
+      out += `<line x1="${px}" x2="${px}" y1="0" y2="${lean ? ly1 + OH : y1}" stroke="var(--line)" stroke-width="1"/><circle cx="${px}" cy="${y(p[1])}" r="5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`;
       const tip = $("tip"); tip.hidden = false; tip.replaceChildren(Object.assign(document.createElement("b"), { textContent: usd(p[1]) }),
         new Date(p[0]).toLocaleString("en-GB", range === "all" ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + (bands && side ? " · " + SIDE[side.side].say.toLowerCase() : "") +
-        (lk !== null ? ` · ${lean.longs[lk]}/${lean.n} long votes` : ""));
+        (lk !== null ? ` · ${lean.longs[lk]}/${lean.n} long votes` : ""), ...(was ? [Object.assign(document.createElement("span"), { textContent: "old rule: " + SIDE[was.side].say.toLowerCase() })] : []));
       tip.style.left = Math.min(Math.max(px - tip.offsetWidth / 2, 0), g.w - tip.offsetWidth) + "px";
     } else $("tip").hidden = true;
   } else out += `<text x="${x1 / 2}" y="${y1 / 2}" text-anchor="middle">Loading the price…</text>`;
@@ -371,7 +418,7 @@ function draw() {
   let svg = $("chart").querySelector("svg");
   if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("role", "img"); $("chart").prepend(svg); }
   svg.setAttribute("viewBox", `0 0 ${g.w} ${g.h}`); svg.setAttribute("aria-label", "BTC price over green bands when bigwf was long and red bands when it was short. " + $("state").textContent + "." +
-    (lean ? ` Below: how many of the last ${lean.n} daily votes were long; it switches to long at ${(lean.S + lean.n) / 2} and to short at ${(lean.n - lean.S) / 2}.` : ""));
+    (lean ? ` Below: how many of the last ${lean.n} daily votes were long; it switches to long at ${(lean.S + lean.n) / 2} and to short at ${(lean.n - lean.S) / 2}.` : "") + (old ? ` At the bottom: the old rule, ${old.sw[old.sw.length - 1].side} since ${utcDay(old.sw[old.sw.length - 1].t)}.` : ""));
   svg.innerHTML = out;
   drawDaily();
 }
@@ -381,7 +428,7 @@ let scrub2 = null;
 function drawDaily() {
   const sec = $("daily"), C = $("chart2");
   if (!lean) { sec.hidden = true; return; }
-  sec.hidden = false;
+  sec.hidden = false; $("d-say").textContent = `Every day gets its own colour from that day's vote: green when it was long, red when it was short. The chart above only switches when enough of the last ${lean.n} votes agree.`;
   const g = geometry(C); if (g.w < 50) return;
   const x1 = g.w - g.right, y1 = g.h - g.bottom, x = t => g.left + (t - g.t0) / (g.now - g.t0) * (x1 - g.left), at = k => lean.start + k * D + H, L = lean.v.length;
   const runs = [];
@@ -445,7 +492,7 @@ function start() {
   addEventListener("resize", draw);
   document.addEventListener("visibilitychange", () => { if (document.hidden) { if (ws) { const o = ws; ws = null; o.close(); } } else { connect(); poll(); load(range); loadBands(); } });
   draw(); connect(); poll(); load("all"); loadBands();
-  setInterval(poll, 5000); setInterval(() => { load(range); words(); }, 60e3); setInterval(loadBands, 10 * 60e3);
+  setInterval(poll, 5000); setInterval(() => { load(range); changeover(); words(); }, 60e3); setInterval(loadBands, 10 * 60e3);
 }
 
 /* ---- any other password: BTC run together with SOL, XRP and ETH, the days out of order.  Tap the title to go back. */
